@@ -1,7 +1,10 @@
 # Give this to Muse
 
 Copy everything inside the block below and send it to your Muse in
-chat. The repository URL is already filled in. One line is yours to
+chat. The repository URL and the commit to install are already
+filled in: Muse installs exactly that commit, not whatever the
+branch holds later. (After changing the repository, set the commit
+in the block to the new one.) One line is yours to
 edit: the hostname this VM takes on your tailnet. Keep `muse-vm` for
 a single VM; give each VM its own name if you set up several.
 
@@ -13,8 +16,12 @@ alternatives.
 
 Hostname for this VM on my tailnet: muse-vm
 
-1. Clone https://github.com/dahjah/muse-vm-hacks.git into ~/muse-vm-hacks
-   (if it is already cloned, use the existing copy).
+1. Clone https://github.com/sherman-yang/muse-vm-hacks.git into
+   ~/muse-vm-hacks (if it is already cloned, run git fetch in the
+   existing copy instead). Then check out exactly this commit, and
+   use the files of no other:
+   git -C ~/muse-vm-hacks checkout --detach b76ddc51d20330807dd24a8a2f2fe437cb35c816
+   If that command fails, stop and tell me.
 2. Read INSTALL.md in that repo, in full, before running anything.
 3. Execute its phases in order. The repo's files/ tree holds the exact
    scripts to install; every step is idempotent, so re-running a step
