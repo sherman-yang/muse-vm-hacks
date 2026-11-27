@@ -1,3 +1,5 @@
+中文：[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)
+
 # Quick start
 
 Five steps take a bare Muse VM to SSH access over Tailscale. A sixth,
@@ -210,6 +212,24 @@ does not work on another. In the commands of step 6, replace
 
 With the policy from step 1, the VMs cannot reach each other or
 any of your devices.
+
+## Rename a VM
+
+Either way works:
+
+- **In the Tailscale admin console:** under **Machines**, open the
+  menu to the right of the VM, choose **Edit machine name**, enter
+  the new name, uncheck **Auto-generate from OS hostname**, and save.
+- **On the VM**, from your own computer:
+
+  ```bash
+  ssh root@muse-vm /home/hatch/bin/tailscale set --hostname=<new-name>
+  ```
+
+Afterwards, use the new name everywhere: `ssh root@<new-name>` and
+`http://<new-name>:8080/v1`. The bridge keys stay the same. The first
+SSH login under the new name asks again whether to trust the VM's
+host key; that is expected.
 
 ## Remove a VM
 

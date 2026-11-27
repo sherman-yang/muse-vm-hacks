@@ -18,7 +18,7 @@ English: [README.md](README.md)
 
 ## 快速开始
 
-[QUICKSTART.md](QUICKSTART.md) 是给执行安装的人看的简短分步说明：
+[QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md) 是给执行安装的人看的简短分步说明：
 Tailscale 策略、setup prompt、检查方法，以及 API Bridge 的用法。
 概要如下：
 
@@ -85,6 +85,7 @@ API Bridge 服务器已启用但进程不在了，它会再次运行恢复，把
 | `README.md` | This document, in English |
 | `README.zh-CN.md` | This document, in Chinese |
 | `QUICKSTART.md` | Short step-by-step for the user: Tailscale policy, setup, checks, using the API Bridge |
+| `QUICKSTART.zh-CN.md` | The same step-by-step, in Chinese |
 | `SYSTEM_PROMPT.md` | Copy/paste prompt for delegating the installation to Muse |
 | `INSTALL.md` | Step-by-step installation guide followed by Muse |
 | `files/bin/nixwrap` | Wrapper invoked by every `nix`/`tailscale` command |

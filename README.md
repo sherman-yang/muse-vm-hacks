@@ -106,6 +106,7 @@ so the node remains registered across reboots without re-login.
 | `README.md` | This document, in English |
 | `README.zh-CN.md` | This document, in Chinese |
 | `QUICKSTART.md` | Short step-by-step for the user: Tailscale policy, setup, checks, using the API Bridge |
+| `QUICKSTART.zh-CN.md` | The same step-by-step, in Chinese |
 | `SYSTEM_PROMPT.md` | Copy/paste prompt for delegating the installation to Muse |
 | `INSTALL.md` | Step-by-step installation guide followed by Muse |
 | `files/bin/nixwrap` | Wrapper invoked by every `nix`/`tailscale` command |
