@@ -381,19 +381,21 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
 - **Required: the receive-only ACL policy.** The whole
   pattern is one idea: **tag:muse is a source in no rule**, so the VM
   can initiate nothing on the tailnet, while the owner's devices can
-  reach it (and everything else) freely. Tailscale enforces this
-  outside the VM, so nothing running on the VM can lift it. An `ssh`
-  rule covers Tailscale SSH into
-  the tagged node (ACLs alone don't govern it), and the policy's
-  `tests` section locks both halves in, Tailscale refuses to save the
-  policy if a future edit breaks them. The complete example
-  policy is `files/tailscale/policy.jsonc` in this repo. It
-  is applied in the Tailscale admin console's policy editor:
-  as a wholesale replacement only when the existing policy is
-  the untouched default, and otherwise by merging the
-  fragments it is made of, so an existing policy's rules are
-  never discarded. One thing the merge must change: Tailscale's
-  default allow rule has `"src": ["*"]`, and `*` includes tagged
+  reach it on port 22 (SSH) and port 8080 (the §11 bridge).
+  Tailscale enforces this outside the VM, so nothing running on the
+  VM can lift it. The policy is written in Tailscale's `grants`
+  syntax. A grant opens the ports; an `ssh` rule covers Tailscale
+  SSH into the tagged node (network rules alone don't govern it);
+  and the policy's `tests` section locks both halves in, Tailscale
+  refuses to save the policy if a future edit breaks them. The
+  complete example policy is `files/tailscale/policy.jsonc` in this
+  repo. It is applied in the Tailscale admin console's policy
+  editor: as a wholesale replacement only when the tailnet holds
+  just the owner's untagged devices and no rules worth keeping, and
+  otherwise by merging the fragments it is made of, so an existing
+  policy's rules are never discarded. One thing the merge must
+  change: a rule with `"src": ["*"]`, in `acls` or `grants`.
+  Tailscale's default allow rule is one, and `*` includes tagged
   devices, so it has to become `"autogroup:member"`; with `*` left
   in place the policy's tests fail and Tailscale refuses the save.
   (The user's step-by-step for both paths

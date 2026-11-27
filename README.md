@@ -150,13 +150,13 @@ Tailscale admin console or delete that state directory.
 
 ### Required: apply the receive-only ACL policy
 
-The policy makes the VM a pure SSH target: `tag:muse` appears as
-a source in no rule, so the VM can initiate nothing on the
-tailnet, while the owner's devices retain normal access to it and
-to everything else. Tailscale enforces this outside the VM, so
-nothing running on the VM can lift it. The policy includes tests,
-so a later edit that breaks either property causes Tailscale to
-refuse the save.
+The policy makes the VM a pure target: `tag:muse` appears as a
+source in no rule, so the VM can initiate nothing on the tailnet,
+while the owner's devices reach it on two ports, 22 for SSH and
+8080 for the API Bridge, and keep reaching each other on any port.
+Tailscale enforces this outside the VM, so nothing running on the
+VM can lift it. The policy includes tests, so a later edit that
+breaks either property causes Tailscale to refuse the save.
 
 The policy is saved before the VM joins, because the VM joins
 with `--advertise-tags=tag:muse` and Tailscale refuses a tag the
@@ -173,57 +173,45 @@ To apply it, the user works in the Tailscale admin console,
 under **Access Controls** (the policy editor). Which path to
 take depends on the state of the existing policy. The
 complete example policy is
-[files/tailscale/policy.jsonc](files/tailscale/policy.jsonc).
+[files/tailscale/policy.jsonc](files/tailscale/policy.jsonc),
+written in Tailscale's `grants` syntax.
 
-**If the existing policy is the untouched Tailscale default**
-(or contains nothing worth keeping), it can be replaced
-wholesale with the contents of that file. Then replace
+**If the tailnet holds only your own devices, none of them
+tagged, and the policy has no rules you wrote**, replace the
+policy wholesale with the contents of that file. Then replace
 `your-own-login@example.com` in its `tests` section with your
-own Tailscale login, and heed the warning about other tags
-below before saving.
+own Tailscale login, in both places.
 
-**If the existing policy has rules that matter, merge
-instead.** Merging adds entries and changes one thing: an
-accept rule whose source is `"*"`. Four steps, all taken from
-the example file:
+**Otherwise, merge.** Merging adds entries and changes one
+thing: a rule whose source is `"*"`. A policy may hold an
+`acls` section, a `grants` section, or both; Tailscale accepts
+both in one file. The steps, all taken from the example file:
 
 1. In `tagOwners`, add the entry
    `"tag:muse": ["autogroup:member"]`.
-2. In `acls`, make sure no accept rule has `"*"` as a source.
-   Tailscale's default policy consists of one such rule,
-   `"src": ["*"]` to `"dst": ["*:*"]`, and `*` means every
-   device, tagged ones included: with it in place a tagged VM
-   can still reach everything on the tailnet. Change the `"*"`
-   to `"autogroup:member"`, so the rule reads:
+2. Make sure no rule, in `acls` or in `grants`, has `"*"` as a
+   source. Tailscale's default policy is one such rule, in
+   `acls`: `"src": ["*"]` to `"dst": ["*:*"]`, and `*` means
+   every device, tagged ones included, so with it in place a
+   tagged VM can still reach everything on the tailnet. Change
+   each such `"*"` source to `"autogroup:member"`. Your own
+   devices keep the access they have; other tagged devices do
+   not, see the warning below.
+3. Add this entry to the `grants` array, creating the array if
+   the policy has none:
 
    ```jsonc
    {
-       "action": "accept",
-       "src":    ["autogroup:member"],
-       "dst":    ["*:*"],
+       "src": ["autogroup:member"],
+       "dst": ["tag:muse"],
+       "ip":  ["tcp:22", "tcp:8080"],
    },
    ```
 
-   Your own devices keep the access they have. Other tagged
-   devices do not; see the warning below.
-
-   If the policy is more restrictive and no rule lets members
-   reach the VM, append this narrower
-   entry to the `acls` array instead, which grants members
-   access to the VM and nothing else:
-
-   ```jsonc
-   {
-       "action": "accept",
-       "src":    ["autogroup:member"],
-       "dst":    ["tag:muse:*"],
-   },
-   ```
-
-   The property that must hold either way, and the whole
-   mechanism of the policy: `tag:muse` appears as a source
-   in no rule anywhere.
-3. Append this entry to the `ssh` array:
+   It lets your devices reach the VM for SSH and the API
+   Bridge, and nothing else. Without the bridge, `"tcp:22"`
+   alone is enough.
+4. Add this entry to the `ssh` array:
 
    ```jsonc
    {
@@ -237,30 +225,34 @@ the example file:
    The example file's second SSH rule (the `autogroup:self`
    check rule) is part of the default policy already; add it
    only if it is missing.
-4. Append the two entries from the file's `tests` array to
-   the policy's `tests` (creating the array if it has none),
+5. Add the two entries from the file's `tests` array to the
+   policy's `tests` (creating the array if it has none),
    replacing `your-own-login@example.com` with your own
    Tailscale login. Do not leave the tests out: they are what
    proves the VM can reach nothing, and what stops a later
    edit from undoing it.
 
+The property that must hold on either path, and the whole
+mechanism of the policy: `tag:muse` appears as a source in no
+rule anywhere.
+
 Either way, finish with:
 
-5. Save. Tailscale evaluates the policy's `tests` on save
+1. Save. Tailscale evaluates the policy's `tests` on save
    and refuses to save if any check fails. A refusal that
    names `tag:muse` means some rule still lets it out,
-   usually a `"*"` source left from step 2.
-6. Tell Muse the policy is saved. Muse then joins the VM with
+   usually a `"*"` source left from merge step 2.
+2. Tell Muse the policy is saved. Muse then joins the VM with
    `--advertise-tags=tag:muse`, and you approve its login
    link.
 
-Warning, for both paths: if the tailnet has other tagged
-devices, removing `"*"` as a source (by replacing the policy
-or by step 2) leaves their tags as a source in no rule, and a
-tag that appears as a source in no rule can initiate nothing,
-so they are silently locked out unless their tags are added
-to the `src` list of the allow-all rule, as the comments in
-the file describe. Do not add `tag:muse` as a source.
+Warning, for both paths: a tagged device other than a Muse VM
+(a server, say) is reached by no rule of the example policy
+and is a source in none, so after replacing the policy, or
+after merge step 2, it is cut off. Give each such tag grants
+of its own: one with your devices as the source and the tag
+as the destination, and one with the tag as the source for
+whatever it must reach. Do not add `tag:muse` as a source.
 
 ## Requirements
 
