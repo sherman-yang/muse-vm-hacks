@@ -87,11 +87,9 @@ place_nixwrap() {
   sed '/^# BEGIN local-only/,$d' "$src" > "$merged"
   cat "$region" >> "$merged"
   sed -n '/^# END local-only/,$p' "$src" | tail -n +2 >> "$merged"
-  # Both sides must be hashed with the local-only block normalized
-  # out. The old code called hash_of on both, but hash_of keys the
-  # normalization on the destination path, so the temp merged file
-  # was hashed raw, the two hashes could never match, and every
-  # re-run reported nixwrap as "updated" and recopied it.
+  # Both sides are hashed with the local-only block normalized out.
+  # hash_nixwrap is called directly because hash_of normalizes only
+  # the destination path and would hash the temp merged file raw.
   if [ "$(hash_nixwrap "$merged")" = "$(hash_nixwrap "$dest")" ]; then
     say "ok       $dest"
   else
@@ -166,11 +164,8 @@ if [ "$BRIDGE" = 1 ]; then
   [ "$CHECK" = 0 ] && mkdir -p /home/hatch/.config/vm-api-bridge /home/hatch/bridge/src
   place "$FILES/scripts/bootstrap-api-bridge.sh" /home/hatch/scripts/bootstrap-api-bridge.sh 755
   place "$FILES/hooks/api-bridge.sh" /home/hatch/hooks/scripts/api-bridge.sh 755
-  # The tool copies the bridge bootstrap links into ~/bridge/bin/.
-  # bootstrap-api-bridge.sh has always assumed install-files keeps
-  # these in sync with the repo, but no copy step existed, so a
-  # fresh --with-bridge install left ~/bridge/bin/ empty and the
-  # worker had no bridge-respond/bridge-reply to answer jobs with.
+  # The tool copies that bootstrap-api-bridge.sh links into
+  # ~/bridge/bin/; the worker answers jobs through those links.
   place "$FILES/api-bridge/bridge-respond" /home/hatch/bridge/src/bridge-respond 755
   place "$FILES/api-bridge/bridge-key" /home/hatch/bridge/src/bridge-key 755
   place "$FILES/api-bridge/bridge-session" /home/hatch/bridge/src/bridge-session 755

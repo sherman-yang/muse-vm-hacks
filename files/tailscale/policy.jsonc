@@ -8,7 +8,9 @@
 	//
 	// tag:muse handling only. Tailscale blocks anything not explicitly
 	// allowed below, and tag:muse is not a source in ANY rule, that
-	// absence is the entire "no outbound" mechanism.
+	// absence is the entire "no outbound" mechanism. Every Muse VM
+	// joins with this one tag, so the policy covers any number of
+	// them without further edits, and they cannot reach each other.
 
 	"tagOwners": {
 		// Any user in the tailnet can apply tag:muse.
@@ -18,6 +20,11 @@
 	"acls": [
 		// The owner's devices get allow-all to any device on any port,
 		// including tag:muse. That is the "allow inbound" half.
+		// THE SOURCE MUST NOT BE "*": Tailscale's default policy has
+		// "src": ["*"] in this rule, and "*" means every device,
+		// tagged ones included, so a tagged VM could still reach
+		// everything. When merging into a default policy, change that
+		// "*" to "autogroup:member" as written here.
 		// OTHER TAGS: if you have other tagged devices (servers, etc.)
 		// that should keep normal access, add their tags to this rule's
 		// "src" list. A tag that appears as a source in NO rule can

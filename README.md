@@ -9,9 +9,10 @@ Give your Muse VM three things it doesn't ship with:
 2. **Full Tailscale with SSH support**: the built-in Tailscale is
    a minimal client that cannot accept inbound connections. This
    installs the full upstream `tailscaled`, allowing SSH access
-   to the VM from other devices on the same tailnet. An optional
-   ACL policy (recommended) can additionally restrict the VM to
-   receive-only operation.
+   to the VM from other devices on the same tailnet. The VM joins
+   under a tag, and a required ACL policy makes it receive-only:
+   your devices can reach it, and it can reach nothing on the
+   tailnet.
 3. **An OpenAI-compatible API endpoint** (optional): the API
    Bridge module exposes this VM's Muse agent over an
    OpenAI-compatible chat completions API on the tailnet, so
@@ -21,22 +22,30 @@ Give your Muse VM three things it doesn't ship with:
 
 ## Quick start
 
+[QUICKSTART.md](QUICKSTART.md) is the short step-by-step for the
+person doing the setup: the Tailscale policy, the setup prompt, the
+checks, and how to use the API Bridge. In outline:
+
 Installation is performed by a Muse agent, not manually:
 
 1. Copy the prompt block from [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md)
-   and send it to Muse in chat.
+   and send it to Muse in chat. The block has one line to edit: the
+   hostname the VM takes on your tailnet (`muse-vm` unless you
+   change it; give each VM its own name if you set up several).
 2. Muse clones this repository and follows [INSTALL.md](INSTALL.md).
-3. The process pauses at three points for user action:
+3. The process pauses at four points for user action:
    - **Permissions settings.** In the Muse app or web UI, under
      Settings > Permissions, enable **Other TCP connections** and
      **External DNS lookups** (Direct network protocols, each is a
      toggle). The remaining protocol toggles are not needed for
      this setup.
+   - **The ACL policy.** Save the receive-only policy described
+     under Security below in the Tailscale admin console, and tell
+     Muse it is saved. This comes before the login: the VM joins
+     with the tag the policy defines. A tailnet that already has
+     the policy (from an earlier VM) needs nothing here.
    - **Tailscale login approval.** Open the login link provided by
-     Muse and approve the VM in a browser. Muse will also offer
-     the optional ACL policy described under Security below;
-     applying it is a short procedure in the Tailscale admin
-     console, separate from the login approval.
+     Muse and approve the VM in a browser.
    - **Connection prompt approvals.** On first start, Tailscale
      contacts its relay servers worldwide to select the fastest one.
      Each new address generates an approval prompt. The set is
@@ -73,6 +82,12 @@ place before recreating it, so a partial failure is simply
 retried on the next poll and repeated boots converge to the same
 state.
 
+The same poll is a watchdog between reboots: if the Tailscale
+daemon or the API Bridge server is enabled and its process is gone,
+the poll runs the recovery again, which restarts it. After three
+failed recoveries in a row, Muse is woken once in the main chat to
+run the health check and tell you what fails.
+
 ### Tailscale
 
 The platform's built-in Tailscale is a minimal client that cannot
@@ -87,6 +102,7 @@ so the node remains registered across reboots without re-login.
 | File | Description |
 |---|---|
 | `README.md` | This document |
+| `QUICKSTART.md` | Short step-by-step for the user: Tailscale policy, setup, checks, using the API Bridge |
 | `SYSTEM_PROMPT.md` | Copy/paste prompt for delegating the installation to Muse |
 | `INSTALL.md` | Step-by-step installation guide followed by Muse |
 | `files/bin/nixwrap` | Wrapper invoked by every `nix`/`tailscale` command |
@@ -95,7 +111,7 @@ so the node remains registered across reboots without re-login.
 | `files/nix/ignored-acls.txt` | Single source for the `ignored-acls` list in nix.conf |
 | `files/scripts/install-files.sh` | Phase B installer (records the install manifest; `--check` reports drift) |
 | `files/scripts/doctor.sh` | Layer-by-layer health check (§9) |
-| `files/hooks/nix-boot-trigger.sh` | Boot recovery poll script |
+| `files/hooks/nix-boot-trigger.sh` | Boot recovery and service watchdog poll script |
 | `files/hooks/nix-boot-trigger.json` | Hook registration parameters |
 | `files/scripts/bootstrap-tailscale.sh` | Idempotent `tailscaled` starter |
 | `files/tailscale/policy.jsonc` | Tailscale ACL policy for the admin console |
@@ -112,27 +128,46 @@ want to point their own programs or agents at Muse over
 Tailscale. It is opt-in and independent of the base setup;
 `INSTALL.md` §11 covers installation and operation.
 
+An API key for the bridge is as powerful as chat access to the
+VM's agent. Each request is a full agent turn: the agent follows
+the instructions in the request and can use everything it can use
+in chat, including running commands on the VM. Text that a client
+program passes along from elsewhere (a web page, a document, an
+email) reaches the agent as part of the request, so instructions
+hidden in such text can be acted on. Keep the keys private, give
+each device its own, and be deliberate about which programs you
+point at the bridge. The receive-only policy below is what keeps
+the agent, whatever it is told, from reaching your other devices.
+
 ## Security
 
-By default, the VM joins the tailnet under the account owner's
-identity, and the account's existing policy applies unchanged. The
+The VM joins the tailnet as `tag:muse`, not under the account
+owner's identity: you approve its login, and from then on the tag
+is its identity and the policy below decides what it can do. The
 Tailscale node key persists in `~/.local/state/tailscale/`; to
 revoke the VM's access permanently, delete the node in the
 Tailscale admin console or delete that state directory.
 
-### Optional: apply the receive-only ACL policy
+### Required: apply the receive-only ACL policy
 
 The policy makes the VM a pure SSH target: `tag:muse` appears as
 a source in no rule, so the VM can initiate nothing on the
 tailnet, while the owner's devices retain normal access to it and
-to everything else. The policy includes tests, so a later edit
-that breaks either property causes Tailscale to refuse the save.
+to everything else. Tailscale enforces this outside the VM, so
+nothing running on the VM can lift it. The policy includes tests,
+so a later edit that breaks either property causes Tailscale to
+refuse the save.
 
-This policy is a security feature, not a requirement. If it is
-skipped, the VM is a normal tailnet member with full access under
-the account's existing policy. SSH access to the VM works in
-either configuration; the policy only controls what the VM can
-initiate.
+The policy is saved before the VM joins, because the VM joins
+with `--advertise-tags=tag:muse` and Tailscale refuses a tag the
+policy does not define. A VM that joined without the tag would be
+a normal tailnet member with the account owner's full access; the
+setup never does that, and the health check (`doctor.sh`) fails a
+node that does not carry the tag.
+
+Several VMs use the same tag, each with its own hostname. The
+policy is written once: it covers every `tag:muse` device, and
+those devices cannot reach each other either.
 
 To apply it, the user works in the Tailscale admin console,
 under **Access Controls** (the policy editor). Which path to
@@ -148,15 +183,18 @@ own Tailscale login, and heed the warning about other tags
 below before saving.
 
 **If the existing policy has rules that matter, merge
-instead.** Merging only adds entries; nothing existing is
-removed or changed, so every device keeps the access it has
-now. Four additions, all taken from the example file:
+instead.** Merging adds entries and changes one thing: an
+accept rule whose source is `"*"`. Four steps, all taken from
+the example file:
 
 1. In `tagOwners`, add the entry
    `"tag:muse": ["autogroup:member"]`.
-2. In `acls`, confirm an accept rule lets members reach the
-   VM. The untouched default already contains exactly this
-   rule, in which case nothing needs adding:
+2. In `acls`, make sure no accept rule has `"*"` as a source.
+   Tailscale's default policy consists of one such rule,
+   `"src": ["*"]` to `"dst": ["*:*"]`, and `*` means every
+   device, tagged ones included: with it in place a tagged VM
+   can still reach everything on the tailnet. Change the `"*"`
+   to `"autogroup:member"`, so the rule reads:
 
    ```jsonc
    {
@@ -166,7 +204,11 @@ now. Four additions, all taken from the example file:
    },
    ```
 
-   If the policy is more restrictive, append this narrower
+   Your own devices keep the access they have. Other tagged
+   devices do not; see the warning below.
+
+   If the policy is more restrictive and no rule lets members
+   reach the VM, append this narrower
    entry to the `acls` array instead, which grants members
    access to the VM and nothing else:
 
@@ -198,25 +240,27 @@ now. Four additions, all taken from the example file:
 4. Append the two entries from the file's `tests` array to
    the policy's `tests` (creating the array if it has none),
    replacing `your-own-login@example.com` with your own
-   Tailscale login.
+   Tailscale login. Do not leave the tests out: they are what
+   proves the VM can reach nothing, and what stops a later
+   edit from undoing it.
 
 Either way, finish with:
 
 5. Save. Tailscale evaluates the policy's `tests` on save
-   and refuses to save if any check fails.
-6. Tell Muse the policy is saved, ideally before approving
-   the VM's login link. Muse then joins the VM with
-   `--advertise-tags=tag:muse` so the policy applies to it
-   from the start.
+   and refuses to save if any check fails. A refusal that
+   names `tag:muse` means some rule still lets it out,
+   usually a `"*"` source left from step 2.
+6. Tell Muse the policy is saved. Muse then joins the VM with
+   `--advertise-tags=tag:muse`, and you approve its login
+   link.
 
-Warning, for the wholesale path only: if the tailnet has
-other tagged devices, a replaced policy leaves their tags as
-a source in no rule, and a tag that appears as a source in
-no rule can initiate nothing, so they are silently locked
-out unless their tags are added to the `src` list of the
-allow-all rule, as the comments in the file describe. Do not
-add `tag:muse` as a source. Merging does not have this
-problem, because it removes nothing.
+Warning, for both paths: if the tailnet has other tagged
+devices, removing `"*"` as a source (by replacing the policy
+or by step 2) leaves their tags as a source in no rule, and a
+tag that appears as a source in no rule can initiate nothing,
+so they are silently locked out unless their tags are added
+to the `src` list of the allow-all rule, as the comments in
+the file describe. Do not add `tag:muse` as a source.
 
 ## Requirements
 

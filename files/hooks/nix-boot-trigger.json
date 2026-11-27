@@ -3,7 +3,7 @@
   "id": "nix-boot-trigger",
   "enabled": true,
   "script_path": "~/hooks/scripts/nix-boot-trigger.sh",
-  "prompt": "None.",
+  "prompt": "The nix-boot-trigger hook woke you because recovery on this VM has failed several times in a row. The wake payload names the services that are not running (services_down) and the exit code of the nix wrapper (nix_exit_code). Run /home/hatch/scripts/doctor.sh and tell the user in this chat which layers fail and what the doctor says about each. The only repair you may attempt is /home/hatch/scripts/doctor.sh --fix; report its result. Do nothing else.",
   "poll_interval_secs": 5,
   "script_timeout_secs": 240,
   "delivery": {

@@ -11,20 +11,25 @@ only), skip to the §9 checklist instead.
 **Steps only the user can do: ask for them, never work around them:**
 1. Settings > Permissions: enable the necessary Direct network
    protocols (each is a checkbox; see §2).
-2. Approve the Tailscale login URL in their browser when you present it.
-   Optional and recommended: also offer the §7 ACL policy, which makes
-   the VM receive-only. It requires `tag:muse` in their tailnet policy
-   with the user as tagOwner; if their account already has it saved,
-   it persists server-side, don't duplicate it. If the user would
-   rather the VM have normal, full tailnet access, skip the policy
-   entirely; the standard `up` command in §7 is all they need.
-3. Approve the burst of per-IP "wants to connect" prompts that follows a
+2. Save the §7 receive-only ACL policy in their Tailscale admin
+   console, **before** the VM joins: the node joins with
+   `--advertise-tags=tag:muse`, and Tailscale refuses that tag until
+   the policy defines it. The policy is required, not optional; do not
+   join the VM without the tag. If their account already has the
+   policy saved (an earlier VM), it persists server-side and covers
+   this VM too; don't duplicate it. The README's Security section is
+   the user's step-by-step.
+3. Approve the Tailscale login URL in their browser when you present it.
+4. Approve the burst of per-IP "wants to connect" prompts that follows a
    Tailscale start (the DERP sweep, §7). There is no auto-approve; warn
    them it's coming, once, instead of apologizing per prompt.
 
+**The VM's hostname:** the setup prompt names it (`muse-vm` when the
+user did not change it). Use that name wherever this guide writes
+`<hostname>`. A user with several VMs gives each its own name.
+
 **Phase B: lay down the files:** run
-`sh files/scripts/install-files.sh` from the repo root (add
-`--with-bridge` if the §11 module is wanted). The script
+`sh files/scripts/install-files.sh` from the repo root. The script
 copies the files in the table below to their targets with
 the right modes, creates the directories, the symlink farm
 (`nix`, `nix-env`, `tailscale`, and the other tool names in
@@ -49,7 +54,9 @@ special case: a block between `# BEGIN local-only` and
 | `files/nix/ignored-acls.txt` | `/home/hatch/workspace/nix/ignored-acls.txt` |
 | `files/bin/xattr-retry.c` | `/home/hatch/workspace/nix/xattr-retry.c` |
 
-With `--with-bridge`, the script also installs
+With `--with-bridge` (run it only at §11 step 2, after the bridge
+package is installed: the watchdog of §6 treats a set bridge flag
+without a running server as a failure), the script also installs
 `files/scripts/bootstrap-api-bridge.sh` and
 `files/hooks/api-bridge.sh`, copies the bridge tool sources
 (`bridge-respond`, `bridge-key`, `bridge-session` from
@@ -62,25 +69,26 @@ the bridge bootstrap links into `/home/hatch/bridge/bin/`,
 xattr-retry shim before its own nix calls, which do not go
 through the wrappers, and every later nix call gets it from
 nixwrap, §4), then the bare install of §4:
-`/home/hatch/bin/nix-env -iA nixpkgs.tailscale`. Done when `nix --version` prints a
-version and the install exits 0. Do not pin the expected version:
-the official installer delivers the current release (2.35.2 when
-this guide was written, 2.35.4 by 2026-11), and every check in
-this guide is written to accept whatever version was installed. If an install ever fails naming a
+`/home/hatch/bin/nix-env -iA nixpkgs.tailscale`. Done when `nix --version` prints the
+release pinned in `setup-nix.sh` (`NIX_VERSION`) and the install exits 0.
+If `setup-nix.sh` stops with a download or checksum error for the Nix
+installer, nothing was installed: report it to the user, and do not
+fetch an installer from anywhere else. If an install ever fails naming a
 `user.hatch_tainted.<new-suffix>` attribute, append the
 full attribute name to `ignored-acls.txt` (§4) and retry. If the shim is unavailable or
 misbehaves, §4's fallback procedure is the manual path.
 
 **Phase D: boot hook:** register `nix-boot-trigger` exactly as in §6,
 dry-run both marker branches, enable it. Done when the hook log shows one
-bootstrap poll followed by ~20 ms silent polls.
+recovery poll followed by short silent polls.
 
-**Phase E: Tailscale:** start the daemon and run `up` exactly as in §7,
-present the login URL to the user (step 2 above). The §7 ACL policy
-is optional: offer it, and if the user declines, follow §7's skip path.
+**Phase E: Tailscale:** confirm with the user that the §7 ACL policy
+is saved (step 2 above), then start the daemon and run `up` exactly as
+in §7 and present the login URL to the user (step 3 above).
 Afterwards verify
 `tailscale status --json` shows `BackendState: Running`, `Online: true`,
-`Health: []`. Done means the user can `ssh root@muse-vm` from their own
+`Health: []`, and `tag:muse` in `Self.Tags`. Done means the user can
+`ssh root@<hostname>` from their own
 device. From then on, reboots self-recover the whole stack; your only
 recurring job is not to be surprised by it.
 
@@ -138,9 +146,12 @@ file is missing. Changing the list means editing that one
 file.
 
 ### Layout
-- Nix, official installer, single-user. The version is whatever the
-  installer currently delivers, never a pinned point release (2.35.2
-  originally, 2.35.4 by 2026-11). Channel: nixpkgs-unstable.
+- Nix, single-user, one pinned release installed from its versioned
+  official installer. `setup-nix.sh` sets `NIX_VERSION` and
+  `NIX_INSTALL_SHA256` (the checksum published beside the installer
+  as `install.sha256`), runs the installer only if it matches, and
+  stops with nothing installed otherwise. Moving to another release
+  means changing those two values together. Channel: nixpkgs-unstable.
 - Store backing on the persistent volume: **`/home/hatch/nixdisk`** (contains `store/` + `var/`), bind-mounted over `/nix` per session (mounts don't persist).
 - Profile lives in the volume (`/nix/var/nix/profiles/default`); the symlink `/root/.nix-profile` and `/etc/nix/nix.conf` live on the ephemeral overlay.
 
@@ -248,12 +259,22 @@ or lay down any scripts; on a fresh instance follow §0 Phase B/C for those.
   every restart; the first poll that misses it runs
   `/home/hatch/bin/nix --version` (which mounts the store, self-heals the
   config/profile), writes the marker, and
-  goes silent. Later polls are a single file test (~20 ms).
-- Failure behavior (deliberate): log the failure to the hook
-  log (`~/hooks/logs/nix-boot-trigger.jsonl`), **stay silent, never wake an
-  agent**; the marker stays absent so the next poll retries. The hook's
-  worker-prompt field (platform-required, non-empty) is literally `None.`
-  and the script contains no `wake` call at all.
+  goes silent.
+- Watchdog: with the marker present, every poll also looks for the
+  process of each service whose autostart flag is set (tailscaled,
+  §7; the bridge server, §11). If one is not running, the poll runs
+  the same `nix --version` recovery, which restarts it through the
+  bootstraps. A healthy poll is a file test plus one process lookup
+  per enabled service.
+- Failure behavior: a recovery counts as failed when the nix wrapper
+  fails or an enabled service is still not running afterwards. The
+  failure is logged to the hook log
+  (`~/hooks/logs/nix-boot-trigger.jsonl`), the marker is not written,
+  and the next poll retries. After 3 failed recoveries in a row the
+  script calls `wake` once, which starts an agent turn in the main
+  chat with the hook's prompt (below): run the doctor and tell the
+  user what fails. It does not wake again for the same failure run;
+  the count resets when a recovery succeeds or the VM restarts.
 - An earlier design, a cron waking an agent every minute to run the same
   command, worked but paid the full agent context per run (~1,440/day);
   it was removed the same day.
@@ -271,7 +292,7 @@ runtime-saved record (mirror at `~/hooks/definitions/nix-boot-trigger.json`):
 {
   "id": "nix-boot-trigger",
   "script_path": "~/hooks/scripts/nix-boot-trigger.sh",
-  "prompt": "None.",
+  "prompt": "The nix-boot-trigger hook woke you because recovery on this VM has failed several times in a row. The wake payload names the services that are not running (services_down) and the exit code of the nix wrapper (nix_exit_code). Run /home/hatch/scripts/doctor.sh and tell the user in this chat which layers fail and what the doctor says about each. The only repair you may attempt is /home/hatch/scripts/doctor.sh --fix; report its result. Do nothing else.",
   "poll_interval_secs": 5,
   "script_timeout_secs": 240,
   "delivery": {"surface": "main"},
@@ -282,12 +303,17 @@ runtime-saved record (mirror at `~/hooks/definitions/nix-boot-trigger.json`):
 Recreate by: writing the script (repo: `files/hooks/nix-boot-trigger.sh`)
 to that path and making it
 executable, registering a hook with the parameters above (it starts
-disabled), dry-running it twice, marker present → `silent`; marker absent
-→ `silent` with a "would bootstrap" log line (dry runs change nothing),
+disabled), dry-running it twice, marker present and services running →
+`silent`; marker absent → `silent` with a "would run the recovery" log
+line (dry runs change nothing),
 then enabling it and confirming in `~/hooks/logs/nix-boot-trigger.jsonl`
-that a live poll bootstraps and subsequent polls are ~20 ms silents.
+that a live poll recovers and subsequent polls are short silents.
+A VM set up from an earlier version of this repo has the hook
+registered with a different prompt: update the registration to the
+prompt above, since the script can now wake.
 House rules learned here: the script must `source "$HATCH_HOOK_RUNTIME"`,
-end with exactly one `silent`/`wake` decision (this one never wakes), and
+end with exactly one `silent`/`wake` decision (this one wakes only
+after repeated failed recoveries), and
 guard state writes behind the `HATCH_HOOK_DRY_RUN` check. Both hook
 scripts (this one and the bridge's, §11) also trim the runtime log the
 platform keeps for them at `~/hooks/logs/<hook>.jsonl`: the runtime
@@ -303,8 +329,7 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   and was never connected, so it is simply ignored. Bare `tailscale` still
   resolves to it (PATH order); use `/home/hatch/bin/tailscale`.
 - Full upstream **tailscale + tailscaled** installed via Nix (§4).
-  The exact version follows the nixpkgs-unstable channel, so it is
-  not pinned here either (1.102.5 originally, 1.104.4 by 2026-11).
+  The version follows the nixpkgs-unstable channel.
 - Daemon start (userspace mode; state in home):
   ```
   mkdir -p /run/tailscale
@@ -312,13 +337,18 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
     setsid /home/hatch/bin/tailscaled --tun=userspace-networking \
       --statedir=/home/hatch/.local/state/tailscale \
       >/home/hatch/.local/state/tailscale/tailscaled.log 2>&1 &
-  /home/hatch/bin/tailscale up --ssh --hostname=muse-vm
+  /home/hatch/bin/tailscale up --ssh --hostname=<hostname> --advertise-tags=tag:muse
   ```
-- The node joins under the user's own identity, with whatever their
-  existing tailnet policy allows. No tags and no ACL changes are
-  involved. (With the optional ACL policy below, the node must carry
-  the tag instead: add `--advertise-tags=tag:muse` to the `up`
-  command.)
+- The node joins as `tag:muse`, not as the user: the user approves
+  the login, and from then on the node's identity is the tag and the
+  policy below decides what it can do. `up` fails if the policy does
+  not define `tag:muse` yet, which is why the policy is saved first.
+  Never run `up` without `--advertise-tags=tag:muse`: an untagged
+  node joins under the user's own identity with the user's access to
+  every device on the tailnet.
+- `<hostname>` is the name from the setup prompt (§0). Several VMs
+  on one tailnet each take their own hostname and all carry the same
+  tag, so one saved policy covers all of them.
 - Networking facts: through the env proxy, control registration fails
   (HTTP 400 via :3128; reset via the :3130 tailnet proxy). **Direct works**,
   hence the proxy env must be removed for the daemon. Direct UDP is dead, so
@@ -340,17 +370,20 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   only logs (never blocks) on trouble; a `NeedsLogin` state still needs a
   human with a browser. The manual command block above remains the
   fallback. Boot-time DERP/probe connection prompts are expected and
-  the user approves them.
+  the user approves them. Between reboots, the §6 watchdog restarts
+  tailscaled the same way if its process disappears. The script also
+  keeps `tailscaled.log` and its own `bootstrap.log` to their newest
+  2000 lines once either passes 5 MB.
 - Approvals: the daemon's DERP sweeps and probes generate per-IP "wants to
   connect" prompts (a finite set, roughly the DERP map, v4+v6).
   No auto-approve exists. Leaving the *Other UDP traffic* toggle off
   silences the UDP class, which can never succeed here anyway.
-- **Optional security feature (recommended): the receive-only ACL
-  policy.** Without it the VM is a normal tailnet node with full
-  access under the account's existing policy. With it, the whole
+- **Required: the receive-only ACL policy.** The whole
   pattern is one idea: **tag:muse is a source in no rule**, so the VM
-  can initiate nothing, while the owner's devices can reach it (and
-  everything else) freely. An `ssh` rule covers Tailscale SSH into
+  can initiate nothing on the tailnet, while the owner's devices can
+  reach it (and everything else) freely. Tailscale enforces this
+  outside the VM, so nothing running on the VM can lift it. An `ssh`
+  rule covers Tailscale SSH into
   the tagged node (ACLs alone don't govern it), and the policy's
   `tests` section locks both halves in, Tailscale refuses to save the
   policy if a future edit breaks them. The complete example
@@ -359,8 +392,13 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   as a wholesale replacement only when the existing policy is
   the untouched default, and otherwise by merging the
   fragments it is made of, so an existing policy's rules are
-  never discarded. (The user's step-by-step for both paths
-  is in the README's Security section.)
+  never discarded. One thing the merge must change: Tailscale's
+  default allow rule has `"src": ["*"]`, and `*` includes tagged
+  devices, so it has to become `"autogroup:member"`; with `*` left
+  in place the policy's tests fail and Tailscale refuses the save.
+  (The user's step-by-step for both paths
+  is in the README's Security section.) The doctor (§9) fails a node
+  that does not carry `tag:muse`.
 
 
 ## 8. Expected end state (example values; yours will differ)
@@ -371,7 +409,7 @@ expect the same *shape*, not the same values):
 - Nix working (`nix --version` prints a version); tailscale installed in the profile.
 - Hook `nix-boot-trigger` enabled, polling every 5 s; marker present.
 - tailscaled running with autostart enabled (§7); node online, Health
-  `[]` (no DERP or ACL warnings).
+  `[]` (no DERP or ACL warnings), carrying `tag:muse`.
 - Platform Tailscale shim: unused, not connected.
 
 This state is asserted mechanically by
@@ -384,7 +422,7 @@ Home (`/home/hatch`) and all scripts survive VM replacement,
 so a rebuild is mostly re-running and verifying. Start with
 the doctor: `/home/hatch/scripts/doctor.sh` checks each layer
 (layout against the install manifest, shim, nix, profile,
-tailscale, and the bridge if enabled) and names the failing
+tailscale and its `tag:muse` tag, and the bridge if enabled) and names the failing
 one. `--fix` performs the mechanical repairs (it triggers
 the wrappers' self-healing and reinstalls a missing tailscale
 package) and then re-checks.
@@ -400,12 +438,13 @@ What the doctor cannot fix, in the order it will matter:
    runtime-saved state): recreate it from §6 + `files/hooks/`.
 4. Node shows NeedsLogin: run the §7 command block and
    approve the login URL. If the node itself was deleted from
-   the tailnet, redo `tailscale up --ssh --hostname=muse-vm`
-   (adding `--advertise-tags=tag:muse` if the ACL policy is
-   in use) and approve the login URL in a browser.
-5. The ACL policy, if applied, lives in the user's Tailscale
+   the tailnet, redo `tailscale up --ssh --hostname=<hostname>
+   --advertise-tags=tag:muse` and approve the login URL in a browser.
+5. The ACL policy lives in the user's Tailscale
    account (server-side) and survives; the doctor's tailscale
-   layer confirms Health is `[]`.
+   layer confirms Health is `[]` and that the node carries
+   `tag:muse`. A node without the tag is rejoined with the command
+   in item 4, never left as it is.
 
 ## 10. Known quirks: taint markers
 
@@ -440,8 +479,12 @@ An optional add-on that exposes this VM's Muse agent as an
 OpenAI-compatible HTTP endpoint on the tailnet, so programs on the
 user's other devices can send chat requests to it. It spends the
 user's normal Muse usage (each request is an ordinary agent turn
-in a dedicated side chat). Skip this section entirely if the user
-does not want it.
+in a dedicated side chat). That turn is a full agent turn: the
+worker follows the instructions in the request, with everything this
+VM's agent can do, so an API key is as powerful as chat access to
+this agent, and text a client forwards from elsewhere (a web page, a
+document) reaches the agent as part of the request. Skip this
+section entirely if the user does not want it.
 
 Components (all in this repo):
 
@@ -462,9 +505,13 @@ Components (all in this repo):
   `~/bridge/src/` (the Nix profile paths resolve into `/nix`,
   which is not mounted in every shell the agent runs in, so the
   packaged tools kept appearing as dangling symlinks to the
-  worker), and starts the server if it is not running.
+  worker), and starts the server if it is not running. It runs with
+  umask 077, so the key file, job files, and logs are readable by
+  their owner only, and it keeps `server.log` and its own
+  `bootstrap.log` to their newest 2000 lines once either passes 5 MB.
 - `files/hooks/api-bridge.sh`: the poll script for the `api-bridge`
   hook, which claims queued jobs and wakes the bridge's side chat.
+  It offers no job while the server process is not running.
 
 How a request flows: the server writes each request as a job file
 in `~/bridge/inbox/`; the hook claims it and wakes the side chat;
@@ -519,9 +566,19 @@ Enablement, in order:
    nix command once to start the server through the bootstrap.
 6. Verify: `curl 127.0.0.1:8080/health` returns `{"status": "ok"}`,
    and an authorized `POST /v1/chat/completions` (header
-   `Authorization: Bearer <token from ~/bridge/token>`) returns a
+   `Authorization: Bearer $(cat ~/bridge/token)`, so the key is read
+   by the shell and never printed) returns a
    completion. From another tailnet device, the base URL is
-   `http://<node name or tailnet IP>:8080/v1`, model id `muse`.
+   `http://<hostname or tailnet IP>:8080/v1`, model id `muse`.
+7. Do not print the API key in chat. Tell the user how to get it
+   themselves ("API keys" below): over SSH,
+   `cat /home/hatch/bridge/token`.
+
+Upgrading a VM that already runs the bridge: repeat steps 1 and 2
+(the package holds the server, `~/bridge/src/` holds the tools, and
+the two must be the same version), then stop the running server
+(`kill "$(cat ~/.local/state/api-bridge/server.pid)"`) and run any
+nix command to start the new one.
 
 The hook prompt (register it verbatim; it is the standing
 instruction set for every bridge turn):
@@ -558,6 +615,20 @@ The running server's log is
 `bootstrap.log` beside it; `~/bridge/` itself holds only keys,
 job queues, and live session files, no logs.
 
+Limits and recovery: a chat request body over 32 MiB is refused with
+413 before any of it is read (`BRIDGE_MAX_BODY`, in bytes, changes
+the limit; session calls from the worker's tools have their own
+8 MiB limit, `BRIDGE_MAX_SESSION_BODY`), and a request without a
+valid `Content-Length` gets 400. A connection that sends nothing for
+30 s is dropped. The server listens on every interface by default;
+`BRIDGE_BIND` sets another address. When the server starts it
+deletes whatever job, answer, and session files an earlier server
+process left, since no requester is waiting on them. If the server
+process disappears, the §6 watchdog starts it again within a poll
+or two. The worker's session tools authenticate to the server with a
+per-session secret sent in a request header; the server checks it
+before reading the request body and never logs query strings.
+
 ### API keys
 
 Clients authenticate with named keys. One default key is
@@ -576,16 +647,20 @@ a raw key.
 
 **Getting the default key.** Read the file on the VM:
 
-    cat ~/bridge/token
+    cat /home/hatch/bridge/token
 
 The value it prints is the API key: give it to the client
 program as its API key (for example, an OpenAI client's
-`apiKey` setting). During setup the agent can read this
-file and report the value to the user; anyone with shell
-access to the VM can retrieve it the same way at any time.
+`apiKey` setting). The user reads it over SSH; the agent does
+not print it in chat, where it would stay in the chat history.
+Anyone with shell access to the VM can retrieve it the same
+way until the key is revoked.
 
 **Adding more keys.** Use the packaged `bridge-key` tool
-(also linked at `~/bridge/bin/bridge-key`):
+(also linked at `~/bridge/bin/bridge-key`). The tool finds the
+keyring through the home directory, so in a shell whose home is
+not `/home/hatch` (an SSH login may have another) run it as
+`HOME=/home/hatch /home/hatch/bridge/bin/bridge-key ...`:
 
 - `bridge-key add <name>`: create a key and print it once.
   The raw value is stored nowhere, so copy it when it is
@@ -593,7 +668,9 @@ access to the VM can retrieve it the same way at any time.
 - `bridge-key list`: show names, dates, and hash prefixes.
 - `bridge-key revoke <name>`: remove a key; that client
   receives 401s from then on, and other clients are
-  unaffected.
+  unaffected. If `~/bridge/token` holds the revoked key (the
+  default key `initial`), the command deletes that file too,
+  so the key cannot be registered again.
 
 Give each device its own named key, and revoke `initial`
 once no client uses it. The server reloads `keys.json`
@@ -602,7 +679,12 @@ and it logs the key's name with each job
 (`job ... queued key=<name>`). That log name is the only
 client attribution available: tailscaled runs in userspace
 mode here, so every client presents as 127.0.0.1 regardless
-of which device connected. If `keys.json` is ever deleted,
-the server falls back to the raw token in `~/bridge/token`
-until the keyring is rebuilt (`bridge-key import-legacy
-<name>` rebuilds it from that file).
+of which device connected. The keyring is the only source of
+valid keys: if `keys.json` is ever deleted, the server
+refuses every request until a keyring exists again. The next
+bootstrap run (any nix command) rebuilds it: from
+`~/bridge/token` when that file still exists (the key
+`initial`), otherwise with a newly generated default key
+written to `~/bridge/token`. Named keys other than `initial`
+are gone with the file and are created again with
+`bridge-key add`.

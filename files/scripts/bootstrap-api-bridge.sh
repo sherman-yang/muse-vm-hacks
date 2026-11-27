@@ -3,13 +3,28 @@
 # a Muse VM. Mirrors bootstrap-tailscale.sh: safe to run on every nix
 # invocation; a cheap no-op when the server is already running.
 # Runtime state (job queue, token) lives in ~/bridge/; logs and the
-# pidfile live in ~/.local/state/api-bridge/.
+# pidfile live in ~/.local/state/api-bridge/. Everything this script
+# and the server create is private to the user (umask 077).
+umask 077
 STATE=/home/hatch/.local/state/api-bridge
 BRIDGE_HOME=/home/hatch/bridge
 BIN=/root/.nix-profile/bin/muse-api-bridge-server
 mkdir -p "$STATE" "$BRIDGE_HOME/inbox" "$BRIDGE_HOME/outbox" "$BRIDGE_HOME/bin"
 LOG="$STATE/bootstrap.log"
 ts() { date -Iseconds; }
+
+# Keep a log to its newest 2000 lines once it passes 5 MB. Rewritten
+# in place, so a process appending to it keeps its open file.
+cull_log() {
+  [ -f "$1" ] || return 0
+  [ "$(wc -c < "$1" 2>/dev/null || echo 0)" -gt 5242880 ] || return 0
+  if tail -n 2000 "$1" > "$1.cull" 2>/dev/null; then
+    cat "$1.cull" > "$1" 2>/dev/null || true
+  fi
+  rm -f "$1.cull"
+}
+cull_log "$STATE/server.log"
+cull_log "$LOG"
 
 # The agent calls the bridge tools by their ~/bridge/bin paths.
 # Point those symlinks at the copies in ~/bridge/src, not the nix

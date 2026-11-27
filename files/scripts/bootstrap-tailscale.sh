@@ -18,6 +18,19 @@ flock -n 9 || exit 0
 
 log() { printf '%s %s\n' "$(date -Is)" "$*" >>"$LOG" 2>/dev/null || true; }
 
+# Keep a log to its newest 2000 lines once it passes 5 MB. Rewritten
+# in place, so the daemon appending to it keeps its open file.
+cull_log() {
+  [ -f "$1" ] || return 0
+  [ "$(wc -c < "$1" 2>/dev/null || echo 0)" -gt 5242880 ] || return 0
+  if tail -n 2000 "$1" > "$1.cull" 2>/dev/null; then
+    cat "$1.cull" > "$1" 2>/dev/null || true
+  fi
+  rm -f "$1.cull"
+}
+cull_log "$STATE/tailscaled.log"
+cull_log "$LOG"
+
 # The profile binaries point into /nix; make sure the store is mounted
 # (normally nixwrap already did this before calling us).
 if ! mountpoint -q /nix 2>/dev/null; then

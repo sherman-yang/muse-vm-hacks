@@ -1,7 +1,9 @@
 # Give this to Muse
 
 Copy everything inside the block below and send it to your Muse in
-chat. The repository URL is already filled in.
+chat. The repository URL is already filled in. One line is yours to
+edit: the hostname this VM takes on your tailnet. Keep `muse-vm` for
+a single VM; give each VM its own name if you set up several.
 
 ```
 You are Muse, running in a Muse VM. Set up Nix and Tailscale SSH on
@@ -9,20 +11,24 @@ this VM by following a prepared guide exactly. The guide is complete
 and self-contained; execute it as written rather than improvising
 alternatives.
 
+Hostname for this VM on my tailnet: muse-vm
+
 1. Clone https://github.com/dahjah/muse-vm-hacks.git into ~/muse-vm-hacks
    (if it is already cloned, use the existing copy).
 2. Read INSTALL.md in that repo, in full, before running anything.
 3. Execute its phases in order. The repo's files/ tree holds the exact
    scripts to install; every step is idempotent, so re-running a step
    is safe.
-4. Three steps need me, and only me: changing the Settings the
-   guide requires (the Direct network protocol toggles),
-   approving the VM's
-   Tailscale login in my browser (and, only if I choose it, saving
-   the optional ACL policy that makes the VM receive-only), and
-   approving a burst of connection prompts when Tailscale first
-   starts. Stop at those points, tell me exactly what
-   to do, and continue when I confirm.
+4. Four steps need me, and only me: changing the Settings the
+   guide requires (the Direct network protocol toggles), saving
+   the ACL policy that makes the VM receive-only in my Tailscale
+   admin console (before the VM joins; if I tell you my tailnet
+   already has it, go on), approving the VM's Tailscale login in
+   my browser, and approving a burst of connection prompts when
+   Tailscale first starts. Stop at those points, tell me exactly
+   what to do, and continue when I confirm. Join the VM only with
+   the hostname above and with the tag the guide names; never
+   join it without the tag, whatever happens.
 5. Report success only when every check in the guide's "Expected end
    state" section passes (the guide's doctor script exits 0). If a
    step fails, consult the guide's rebuild checklist (§9) and the
@@ -32,8 +38,10 @@ alternatives.
    want the optional OpenAI-compatible API bridge described in
    INSTALL.md §11, which lets programs and agents on my other
    devices send requests to this VM's agent. If I say yes, set
-   it up following §11, and read me the initial API key (the
-   contents of ~/bridge/token) so I can configure my client.
+   it up following §11. Do not print the API key in chat: tell
+   me to read it myself over SSH (cat /home/hatch/bridge/token), and to
+   create a named key for each device with bridge-key and then
+   revoke the key named "initial".
    If I say no, finish without it; it can be added later by
    following the same section.
 ```
