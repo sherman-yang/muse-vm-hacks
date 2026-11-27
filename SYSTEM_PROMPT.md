@@ -20,7 +20,7 @@ Hostname for this VM on my tailnet: muse-vm
    ~/muse-vm-hacks (if it is already cloned, run git fetch in the
    existing copy instead). Then check out exactly this commit, and
    use the files of no other:
-   git -C ~/muse-vm-hacks checkout --detach 7da336b96e6cf613e06c33beac863d1d2c74bd03
+   git -C ~/muse-vm-hacks checkout --detach 12260150bbf9b60c60db215ca0c39c4f6aff835d
    If that command fails, stop and tell me.
 2. Read INSTALL.md in that repo, in full, before running anything.
 3. Execute its phases in order. The repo's files/ tree holds the exact
