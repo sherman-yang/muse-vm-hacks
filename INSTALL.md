@@ -71,6 +71,8 @@ through the wrappers, and every later nix call gets it from
 nixwrap, §4), then the bare install of §4:
 `/home/hatch/bin/nix-env -iA nixpkgs.tailscale`. Done when `nix --version` prints the
 release pinned in `setup-nix.sh` (`NIX_VERSION`) and the install exits 0.
+If the root profile holds another Nix release (an earlier run), rerunning
+`setup-nix.sh` replaces it with the pinned one.
 If `setup-nix.sh` stops with a download or checksum error for the Nix
 installer, nothing was installed: report it to the user, and do not
 fetch an installer from anywhere else. If an install ever fails naming a
@@ -151,7 +153,8 @@ file.
   `NIX_INSTALL_SHA256` (the checksum published beside the installer
   as `install.sha256`), runs the installer only if it matches, and
   stops with nothing installed otherwise. Moving to another release
-  means changing those two values together. Channel: nixpkgs-unstable.
+  means changing those two values together, and first checking the
+  two points in §10 that rule out Nix 2.36. Channel: nixpkgs-unstable.
 - Store backing on the persistent volume: **`/home/hatch/nixdisk`** (contains `store/` + `var/`), bind-mounted over `/nix` per session (mounts don't persist).
 - Profile lives in the volume (`/nix/var/nix/profiles/default`); the symlink `/root/.nix-profile` and `/etc/nix/nix.conf` live on the ephemeral overlay.
 
@@ -474,6 +477,23 @@ single pass (2,474 paths). If the shim is ever
 unavailable or broken, §4's fallback procedure stages the
 install on tmpfs first and relies on .drv persistence to
 resume the disk install across retries.
+
+Nix 2.36 cannot run here, for two reasons; check both before
+pinning any release after 2.35:
+
+- **`setns` is blocked.** Running as root, Nix moves itself
+  into a private mount namespace at startup and returns to
+  the saved one (`setns`) before running another program. This
+  VM's seccomp policy refuses `setns` with EPERM. Nix 2.35
+  ignores that error and runs the program; Nix 2.36 ends the
+  child with exit code 127 instead
+  (`src/libutil/linux/processes.cc`), so `nix-channel
+  --update` fails with `'nix-env' failed with exit code 127`.
+- **`flistxattr` bypasses the shim.** Nix 2.36 also reads
+  attribute lists through a file descriptor (`flistxattr`).
+  The shim intercepts only `listxattr` and `llistxattr`, so
+  the `Numerical result out of range` race above returns
+  with the shim in place.
 
 ## 11. Optional module: API Bridge (OpenAI-compatible endpoint)
 

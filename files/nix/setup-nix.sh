@@ -23,9 +23,11 @@ set -e
 # installer carries the hashes of the tarballs it downloads, so this
 # one checksum covers the whole download. To move to another
 # release, change NIX_VERSION and NIX_INSTALL_SHA256 together.
-NIX_VERSION=2.36.0
+# Nix 2.36 cannot run here (INSTALL.md section 10): check both
+# points listed there before moving to any other release.
+NIX_VERSION=2.35.4
 NIX_INSTALL_URL=https://releases.nixos.org/nix/nix-$NIX_VERSION/install
-NIX_INSTALL_SHA256=8388dfd4d3c3a0c2dc79f764d453eafcc244255f47c93c1958f4775af22f0353
+NIX_INSTALL_SHA256=118c3dfa04bdc946b3f577365b9a295607142c9b920e2c07b184e266d62b1ee1
 
 # xattr-retry shim: ensure the pinned CI-built .so is present
 # and preload it for everything this script runs, since these
@@ -89,12 +91,22 @@ NIXBIN=
 for p in /nix/store/*-nix-"$NIX_VERSION"; do
   if [ -x "$p/bin/nix-env" ]; then NIXBIN=$p; break; fi
 done
-if [ ! -e /root/.nix-profile/bin/nix ]; then
+# The root profile must hold exactly the pinned release. A profile
+# that has no nix, or another release (an earlier install), gets the
+# pinned one, which replaces any nix already there.
+profile_is_pinned() {
+  [ "$(/root/.nix-profile/bin/nix --version 2>/dev/null)" = "nix (Nix) $NIX_VERSION" ]
+}
+if ! profile_is_pinned; then
   if [ -z "$NIXBIN" ]; then
-    echo "setup-nix.sh: no nix $NIX_VERSION found in /nix/store after the installer ran; cannot create the root profile" >&2
+    echo "setup-nix.sh: no nix $NIX_VERSION found in /nix/store after the installer ran; cannot set up the root profile" >&2
     exit 1
   fi
   sudo HOME=/root "$NIXBIN/bin/nix-env" -i "$NIXBIN"
+  if ! profile_is_pinned; then
+    echo "setup-nix.sh: the root profile still does not run nix $NIX_VERSION after installing it (got: $(/root/.nix-profile/bin/nix --version 2>&1)); stopping before the channel steps" >&2
+    exit 1
+  fi
 fi
 export PATH="/root/.nix-profile/bin:$PATH"
 nix-channel --add https://channels.nixos.org/nixpkgs-unstable nixpkgs || true
