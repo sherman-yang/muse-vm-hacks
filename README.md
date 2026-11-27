@@ -1,3 +1,5 @@
+中文：[README.zh-CN.md](README.zh-CN.md)
+
 # Muse VM: Nix + Tailscale SSH enablement
 
 Give your Muse VM three things it doesn't ship with:
@@ -101,7 +103,8 @@ so the node remains registered across reboots without re-login.
 
 | File | Description |
 |---|---|
-| `README.md` | This document |
+| `README.md` | This document, in English |
+| `README.zh-CN.md` | This document, in Chinese |
 | `QUICKSTART.md` | Short step-by-step for the user: Tailscale policy, setup, checks, using the API Bridge |
 | `SYSTEM_PROMPT.md` | Copy/paste prompt for delegating the installation to Muse |
 | `INSTALL.md` | Step-by-step installation guide followed by Muse |

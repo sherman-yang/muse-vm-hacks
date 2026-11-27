@@ -114,24 +114,34 @@ VM's `100.x.y.z` address instead.
 ## Step 6 (optional). Use the VM's agent as an API
 
 When the setup is done, Muse asks whether you want the API Bridge.
-Say yes, and Muse sets it up.
+Say yes, and Muse sets it up. It starts with one key, named
+`initial`. Muse does not print it in chat.
 
-Get the key. Muse does not print it in chat; read it over SSH:
+Run everything below from your own computer. The `ssh` commands
+run on the VM; the `HOME=/home/hatch` in front of `bridge-key` is
+needed because an SSH login's home directory is `/root`, not the
+bridge's.
+
+**1. Check that the bridge answers.** No key is needed for this:
 
 ```bash
-cat /home/hatch/bridge/token
+curl http://muse-vm:8080/health
 ```
 
-Use these settings in any program that takes an OpenAI-compatible
-API:
+It prints `{"status": "ok"}`.
 
-| Setting | Value |
-|---|---|
-| Base URL | `http://muse-vm:8080/v1` |
-| API key | the key you just read |
-| Model | `muse` |
+**2. Make a key for this computer.** `add` prints the new key once;
+copy it then. Use a name that says which device holds it:
 
-Try it:
+```bash
+ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key add laptop
+```
+
+**3. Send a real request with that key:**
+
+```bash
+export MUSE_KEY='<the key from step 2>'
+```
 
 ```bash
 curl http://muse-vm:8080/v1/chat/completions \
@@ -139,6 +149,32 @@ curl http://muse-vm:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model": "muse", "messages": [{"role": "user", "content": "Say hello."}]}'
 ```
+
+A reply takes several seconds. HTTP 401 means the key is missing or
+wrong.
+
+**4. Retire the `initial` key** once your own key works. This also
+deletes the token file that held it:
+
+```bash
+ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key revoke initial
+```
+
+```bash
+ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
+```
+
+For each other device, repeat step 2 with its own name. To cut off
+a device, `revoke` its name.
+
+Use these settings in any program that takes an OpenAI-compatible
+API:
+
+| Setting | Value |
+|---|---|
+| Base URL | `http://muse-vm:8080/v1` |
+| API key | the device's own key |
+| Model | `muse` |
 
 Good to know:
 
@@ -148,15 +184,32 @@ Good to know:
 - A key is as powerful as chat access to the agent: the agent follows
   the instructions in a request and can run commands on the VM. Keep
   keys private.
-- To give each device its own key, run on the VM
-  `HOME=/home/hatch /home/hatch/bridge/bin/bridge-key add <name>`,
-  and retire the first key with `... bridge-key revoke initial`.
+- Calling the VM's own tailnet address from inside the VM gets an
+  empty reply. Use the bridge from your other devices.
 - Limits, key management, and upgrades are in
   [INSTALL.md](INSTALL.md) section 11.
 
 ## More VMs
 
-Repeat steps 2 to 5 on each VM, with a different hostname in step 3.
+The saved policy already covers every VM that carries `tag:muse`,
+so step 1 is not repeated. For each new VM:
+
+1. In that VM's Muse, check the two settings from step 2 and turn
+   them on if they are off.
+2. Send the setup prompt from step 3 with a hostname no other VM
+   uses, for example `muse-vm-2`.
+3. When Muse asks whether the policy is saved, say it already is.
+   Then approve the login link and the connection prompts as in
+   step 4.
+4. Log in with `ssh root@muse-vm-2`.
+
+Each VM has its own API Bridge, if you add one: its own base URL
+(`http://muse-vm-2:8080/v1`) and its own keys. A key for one VM
+does not work on another. In the commands of step 6, replace
+`muse-vm` with the VM's hostname.
+
+With the policy from step 1, the VMs cannot reach each other or
+any of your devices.
 
 ## Remove a VM
 
