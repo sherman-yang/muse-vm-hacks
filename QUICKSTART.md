@@ -103,7 +103,8 @@ Muse stops and waits for you at four points:
 2. It asks whether the policy is saved. Say yes.
 3. It gives you a login link. Open it and approve the VM.
 4. A burst of "wants to connect" prompts appears. Approve them. The
-   set is finite, and the prompts stop.
+   set is finite, and the prompts stop. "Fewer connection prompts"
+   below makes the set smaller.
 
 Muse tells you when the setup has passed its checks.
 
@@ -228,6 +229,65 @@ VM reaches another through `tailscaled`, not directly
   own SSH server, rather than Tailscale SSH, accepts the VM once you
   add the VM's public key, `/home/hatch/.ssh/id_tailnet.pub`, to that
   host's `authorized_keys`.
+
+## Fewer connection prompts (optional)
+
+A Muse VM reaches the rest of your tailnet only through Tailscale's
+relay servers, because UDP does not pass the VM's gateway. Muse asks
+you once for each relay server address, and by default the VM uses
+relays in every region of Tailscale's relay map, worldwide. Keep only
+the regions near you, and the VMs use those alone.
+
+1. On your computer, run:
+
+   ```bash
+   tailscale netcheck
+   ```
+
+   Under `DERP latency` it lists each relay region by its code, with
+   its latency. Note the three codes with the lowest numbers, for
+   example `sea`, `lax`, and `den`.
+
+2. Print the regions to leave out. Put your three codes at the end,
+   separated by commas:
+
+   ```bash
+   curl -s https://controlplane.tailscale.com/derpmap/default | python3 -c 'import json, sys; keep = sys.argv[1].split(","); regions = json.load(sys.stdin)["Regions"]; print("\n".join(f"\"{k}\": null," for k, r in sorted(regions.items(), key=lambda x: int(x[0])) if r["RegionCode"] not in keep))' sea,lax,den
+   ```
+
+   It prints one line per region, such as `"1": null,`.
+
+3. In the Tailscale admin console, open **Access controls**. Add this
+   at the top level of the policy, next to `"grants"`, with the lines
+   from step 2 in place of the comment:
+
+   ```jsonc
+   	// Relays: keep only the regions near me
+   	"derpMap": {
+   		"Regions": {
+   			// the lines from step 2
+   		},
+   	},
+   ```
+
+   A region set to `null` is one your devices do not use
+   ([Tailscale's documentation](https://tailscale.com/kb/1118/custom-derp-servers)).
+
+4. Save. Run `tailscale netcheck` again: it now lists only the
+   regions you kept. The VMs take the change without a restart.
+
+Good to know:
+
+- The setting applies to every device on your tailnet, not only the
+  VMs. Your computers mostly reach each other directly and use a
+  relay only when they cannot. A computer far from the kept regions,
+  on a trip for example, relays through them and is slower.
+- If all the kept regions are down, the VMs cannot be reached until
+  you add regions back. Keeping three gives a backup.
+- Tailscale adds regions from time to time, and a new one is not in
+  your list, so the VMs may use it. Run step 2 again and add the new
+  lines.
+- To undo, delete the `derpMap` block and save.
 
 ## Rename a VM
 

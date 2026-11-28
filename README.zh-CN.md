@@ -45,7 +45,9 @@ Tailscale 策略、setup prompt、检查方法，以及 API Bridge 的用法。
      里批准这台 VM。
    - **批准连接提示。** 第一次启动时，Tailscale 会连接它在全球各
      地的中继服务器，选出最快的一个。每个新地址都会弹出一个批准提
-     示。提示的数量有限，全部批准后就不再出现。
+     示。提示的数量有限，全部批准后就不再出现。只保留离你近的中继
+     区域，提示会更少（见 [QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)
+     的"减少连接提示"一节）。
 4. 核心安装通过检查后，Muse 会问你是否还要配置可选的 OpenAI 兼容
    API bridge（INSTALL.md 第 11 节），你同意就会帮你装好。
 

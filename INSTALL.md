@@ -24,7 +24,9 @@ only), skip to the §9 checklist instead.
 3. Approve the Tailscale login URL in their browser when you present it.
 4. Approve the burst of per-IP "wants to connect" prompts that follows a
    Tailscale start (the DERP sweep, §7). There is no auto-approve; warn
-   them it's coming, once, instead of apologizing per prompt.
+   them it's coming, once, instead of apologizing per prompt, and
+   mention that "Fewer connection prompts" in QUICKSTART.md makes the
+   set smaller.
 
 **The VM's hostname: ask first.** Before Phase B, ask the user which
 hostname the VM takes on their tailnet. Offer a default: the name in
@@ -415,7 +417,8 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
 - Networking facts: through the env proxy, control registration fails
   (HTTP 400 via :3128; reset via the :3130 tailnet proxy). **Direct works**,
   hence the proxy env must be removed for the daemon. Direct UDP is dead, so
-  peers are reached via DERP relays over TCP 443 (home relay: Dallas).
+  peers are reached via DERP relays over TCP 443. The home relay is the
+  region with the lowest measured latency, so it changes over time.
 - **Login persistence:** the node key and control-plane registration live
   in `tailscaled.state` inside the statedir above (home = persistent), so
   reboots and daemon restarts reconnect with **no new login**. A fresh login is needed only
@@ -438,8 +441,11 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   keeps `tailscaled.log` and its own `bootstrap.log` to their newest
   2000 lines once either passes 5 MB.
 - Approvals: the daemon's DERP sweeps and probes generate per-IP "wants to
-  connect" prompts (a finite set, roughly the DERP map, v4+v6).
-  No auto-approve exists. Leaving the *Other UDP traffic* row on Deny
+  connect" prompts, one for each relay server address the daemon
+  contacts, out of the regions the tailnet's DERP map allows.
+  No auto-approve exists. A `derpMap` in the tailnet policy that keeps
+  only nearby regions makes the set smaller ("Fewer connection
+  prompts" in QUICKSTART.md). Leaving the *Other UDP traffic* row on Deny
   silences the UDP class, which can never succeed here anyway.
 - **Required: the receive-only ACL policy.** The whole
   pattern is one idea: **tag:muse is a source in no rule**, so the VM

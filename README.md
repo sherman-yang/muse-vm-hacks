@@ -56,7 +56,9 @@ Installation is performed by a Muse agent, not manually:
    - **Connection prompt approvals.** On first start, Tailscale
      contacts its relay servers worldwide to select the fastest one.
      Each new address generates an approval prompt. The set is
-     finite; once approved, the prompts stop.
+     finite; once approved, the prompts stop. Keeping only the
+     relay regions near you makes the set smaller ("Fewer
+     connection prompts" in [QUICKSTART.md](QUICKSTART.md)).
 4. Once the core setup passes its checks, Muse asks whether you
    also want the optional OpenAI-compatible API bridge
    (INSTALL.md section 11) configured, and sets it up if you

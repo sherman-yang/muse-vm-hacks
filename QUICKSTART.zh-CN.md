@@ -102,7 +102,7 @@ Muse 会在四个地方停下来等你：
 2. 问你策略是否已保存。回答是。
 3. 给你一个登录链接。打开它并批准这台 VM。
 4. 弹出一批 "wants to connect" 提示。全部批准。提示的数量有限，
-   批准完就不再出现。
+   批准完就不再出现。下面的"减少连接提示"一节能让提示更少。
 
 安装通过检查后，Muse 会告诉你。
 
@@ -218,6 +218,60 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
   器、而不用 Tailscale SSH 的主机，把这台 VM 的公钥
   `/home/hatch/.ssh/id_tailnet.pub` 加到那台主机的
   `authorized_keys` 里，它就会接受这台 VM。
+
+## 减少连接提示（可选）
+
+VM 的网关不放行 UDP，所以 Muse VM 只能经由 Tailscale 的中继服务器
+连接 tailnet 上的其他设备。Muse 对每个中继服务器地址都会问你一
+次，而默认情况下 VM 会使用 Tailscale 中继表里全球所有区域的中继。
+只保留离你近的区域，VM 就只用这几个。
+
+1. 在你的电脑上运行：
+
+   ```bash
+   tailscale netcheck
+   ```
+
+   `DERP latency` 下面列出每个中继区域的代码和延迟。记下延迟最低
+   的三个代码，比如 `sea`、`lax`、`den`。
+
+2. 列出要排除的区域。把你的三个代码用逗号隔开，放在命令末尾：
+
+   ```bash
+   curl -s https://controlplane.tailscale.com/derpmap/default | python3 -c 'import json, sys; keep = sys.argv[1].split(","); regions = json.load(sys.stdin)["Regions"]; print("\n".join(f"\"{k}\": null," for k, r in sorted(regions.items(), key=lambda x: int(x[0])) if r["RegionCode"] not in keep))' sea,lax,den
+   ```
+
+   每个区域输出一行，比如 `"1": null,`。
+
+3. 在 Tailscale 管理后台打开 **Access controls**。把下面这段加到策
+   略的最外层，和 `"grants"` 同级，并用第 2 步的输出替换其中的注
+   释：
+
+   ```jsonc
+   	// Relays: keep only the regions near me
+   	"derpMap": {
+   		"Regions": {
+   			// the lines from step 2
+   		},
+   	},
+   ```
+
+   设成 `null` 的区域，你的设备就不会使用
+   （[Tailscale 文档](https://tailscale.com/kb/1118/custom-derp-servers)）。
+
+4. 保存。再运行一次 `tailscale netcheck`：现在只列出你保留的区
+   域。VM 不用重启就会用上新设置。
+
+需要知道的：
+
+- 这个设置对 tailnet 上所有设备生效，不只是 VM。你的电脑之间大多
+  直接连接，只有连不上时才用中继。离保留区域很远的电脑（比如出差
+  时）会经由这些区域中继，速度更慢。
+- 如果保留的区域全部出故障，VM 就连不上，直到你把区域加回来。保
+  留三个可以互为备份。
+- Tailscale 会不时新增区域，新区域不在你的列表里，VM 可能会用
+  它。重新运行第 2 步，把新的行加上。
+- 要撤销，删掉 `derpMap` 这一段并保存。
 
 ## 修改 VM 的主机名
 
