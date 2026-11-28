@@ -48,8 +48,9 @@ user as above first.
 copies the files in the table below to their targets with
 the right modes, creates the directories, the symlink farm
 (`nix`, `nix-env`, `tailscale`, and the other tool names in
-`/home/hatch/bin`, all pointing at `nixwrap`), and the
-tailscale autostart flag, and it records a manifest of what
+`/home/hatch/bin`, all pointing at `nixwrap`), the
+tailscale autostart flag, and the VM's SSH key
+`/home/hatch/.ssh/id_tailnet` (created once, if missing; §7), and it records a manifest of what
 it installed (`/home/hatch/.config/vm-setup/manifest`). It
 is idempotent. The installed copy at
 `/home/hatch/scripts/install-files.sh --check` later reports
@@ -68,6 +69,7 @@ special case: a block between `# BEGIN local-only` and
 | `files/nix/setup-nix.sh` | `/home/hatch/workspace/nix/setup-nix.sh` |
 | `files/nix/ignored-acls.txt` | `/home/hatch/workspace/nix/ignored-acls.txt` |
 | `files/bin/xattr-retry.c` | `/home/hatch/workspace/nix/xattr-retry.c` |
+| `files/ssh/tailnet.conf` | `/home/hatch/.ssh/tailnet.conf` |
 
 With `--with-bridge` (run it only at §11 step 2, after the bridge
 package is installed: the watchdog of §6 treats a set bridge flag
@@ -356,6 +358,7 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
     setsid /home/hatch/bin/tailscaled --tun=userspace-networking \
       --statedir=/home/hatch/.local/state/tailscale \
+      --socks5-server=localhost:1055 --outbound-http-proxy-listen=localhost:1056 \
       >/home/hatch/.local/state/tailscale/tailscaled.log 2>&1 &
   /home/hatch/bin/tailscale up --ssh \
     --hostname="$(cat /home/hatch/.config/vm-tailscale/hostname)" \
@@ -368,6 +371,43 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   Never run `up` without `--advertise-tags=tag:muse`: an untagged
   node joins under the user's own identity with the user's access to
   every device on the tailnet.
+- **Reaching other tailnet devices from the VM.** Userspace mode adds
+  no network interface and no routes, so ordinary programs on the VM
+  do not reach the tailnet: the platform's DNS answers a tailnet name
+  with an address of its own, and traffic to `100.x` addresses goes
+  to the platform gateway. Inbound is unaffected (tailscaled hands
+  each incoming connection to the local service, which sees it come
+  from `127.0.0.1`). For outbound, tailscaled listens on two local
+  proxies, SOCKS5 on `localhost:1055` and HTTP on `localhost:1056`,
+  and connections made through them go out over the tailnet. Use them
+  per request, for example
+  `curl --proxy socks5h://localhost:1055 http://<other-vm>:8080/health`.
+  Never set them as the global `HTTP_PROXY` / `HTTPS_PROXY`: ordinary
+  internet traffic would then go to the tailnet and fail. For raw TCP,
+  `/home/hatch/bin/tailscale nc <host> <port>` works too. The policy
+  still decides what the VM may reach: under the receive-only policy
+  below, every such connection fails. A daemon started without these
+  two flags (an install from before they were added) has no proxies
+  until it restarts: stop it, then run
+  `/home/hatch/scripts/bootstrap-tailscale.sh`; the state is kept, so
+  no new login is needed.
+- **SSH to other tailnet devices from the VM.** Plain `ssh` has the
+  same problem, and it reads its settings from root's home `/root`
+  (it ignores `HOME`), which does not survive a reboot. So Phase B
+  installs `/home/hatch/.ssh/tailnet.conf`, and every run of
+  `bootstrap-tailscale.sh` makes sure
+  `/etc/ssh/ssh_config.d/tailnet.conf` holds the one line
+  `Include /home/hatch/.ssh/tailnet.conf` (`/etc` does not survive a
+  reboot either). The settings apply only to hosts that
+  `tailscale ip` knows, by short name or `100.x` address, and send
+  the connection through `tailscale nc`; a full `.ts.net` name goes
+  to the platform's DNS and does not match. Other Muse VMs answer
+  with Tailscale SSH and need no key. A host that runs its own SSH
+  server needs the VM's key: Phase B creates
+  `/home/hatch/.ssh/id_tailnet` once, and the user adds
+  `/home/hatch/.ssh/id_tailnet.pub` to that host's
+  `authorized_keys`. As with the proxies, the policy decides what the
+  VM may reach.
 - The hostname is the one the user confirmed in §0, read from
   `/home/hatch/.config/vm-tailscale/hostname`. Several VMs on one
   tailnet each take their own hostname and all carry the same tag,

@@ -82,6 +82,11 @@ API Bridge 服务器已启用但进程不在了，它会再次运行恢复，把
 守护进程的状态保存在 home 目录里，所以节点在重启后仍保持注册，不
 需要重新登录。
 
+userspace 模式不会建网卡，所以 VM 上的程序只能经由 `tailscaled`
+连到 tailnet 上的其他设备：HTTP 和其他 TCP 走它的本地代理，`ssh`
+则由一项 SSH 设置把连往 tailnet 主机的连接交给它。能连到哪里，仍
+由 Tailscale 策略决定。
+
 ## 仓库结构
 
 | File | Description |
@@ -101,6 +106,7 @@ API Bridge 服务器已启用但进程不在了，它会再次运行恢复，把
 | `files/hooks/nix-boot-trigger.sh` | Boot recovery and service watchdog poll script |
 | `files/hooks/nix-boot-trigger.json` | Hook registration parameters |
 | `files/scripts/bootstrap-tailscale.sh` | Idempotent `tailscaled` starter |
+| `files/ssh/tailnet.conf` | SSH settings that send `ssh` to tailnet hosts through `tailscaled` |
 | `files/tailscale/policy.jsonc` | Tailscale ACL policy for the admin console |
 | `files/api-bridge/` | Optional module: OpenAI-compatible bridge package (server, respond tool, derivation) |
 | `files/scripts/bootstrap-api-bridge.sh` | Idempotent starter for the bridge server |

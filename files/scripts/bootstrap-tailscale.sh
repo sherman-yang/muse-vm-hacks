@@ -31,6 +31,19 @@ cull_log() {
 cull_log "$STATE/tailscaled.log"
 cull_log "$LOG"
 
+# Point the system ssh config at the tailnet SSH settings (INSTALL.md
+# section 7). /etc does not survive a reboot, so this runs every time.
+SSH_INC=/etc/ssh/ssh_config.d/tailnet.conf
+SSH_LINE='Include /home/hatch/.ssh/tailnet.conf'
+if [ -f /home/hatch/.ssh/tailnet.conf ] && [ -d /etc/ssh/ssh_config.d ] && \
+   [ "$(cat "$SSH_INC" 2>/dev/null)" != "$SSH_LINE" ]; then
+  if printf '%s\n' "$SSH_LINE" > "$SSH_INC" 2>/dev/null; then
+    log "wrote $SSH_INC"
+  else
+    log "cannot write $SSH_INC"
+  fi
+fi
+
 # The profile binaries point into /nix; make sure the store is mounted
 # (normally nixwrap already did this before calling us).
 if ! mountpoint -q /nix 2>/dev/null; then
@@ -44,8 +57,12 @@ backend() { "$TS" status --json 2>/dev/null | jq -r '.BackendState // "NoState"'
 if ! pgrep -f 'nix-profile/bin/tailscale[d]' >/dev/null; then
   # Critical: the daemon must NOT inherit the proxy env, registration
   # through the proxy fails (400 / reset); direct works.
+  # The two local proxies are the VM's own way out to the tailnet:
+  # userspace mode adds no interface or routes (INSTALL.md section 7).
   env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
-    setsid "$TSD" --tun=userspace-networking --statedir="$STATE" >>"$STATE/tailscaled.log" 2>&1 &
+    setsid "$TSD" --tun=userspace-networking --statedir="$STATE" \
+      --socks5-server=localhost:1055 --outbound-http-proxy-listen=localhost:1056 \
+      >>"$STATE/tailscaled.log" 2>&1 &
   log "tailscaled started"
   for _ in $(seq 1 15); do
     sleep 1

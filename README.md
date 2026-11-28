@@ -104,6 +104,12 @@ because the VM's gateway passes no UDP and relay-over-HTTPS is the
 available data path. Daemon state is stored in the home directory,
 so the node remains registered across reboots without re-login.
 
+Userspace mode adds no network interface, so the VM's own programs
+reach other tailnet devices only through `tailscaled`: through its
+local proxy for HTTP and other TCP, and through an SSH setting that
+sends `ssh` to tailnet hosts by way of it. What they may reach is
+still decided by the Tailscale policy.
+
 ## Repository layout
 
 | File | Description |
@@ -123,6 +129,7 @@ so the node remains registered across reboots without re-login.
 | `files/hooks/nix-boot-trigger.sh` | Boot recovery and service watchdog poll script |
 | `files/hooks/nix-boot-trigger.json` | Hook registration parameters |
 | `files/scripts/bootstrap-tailscale.sh` | Idempotent `tailscaled` starter |
+| `files/ssh/tailnet.conf` | SSH settings that send `ssh` to tailnet hosts through `tailscaled` |
 | `files/tailscale/policy.jsonc` | Tailscale ACL policy for the admin console |
 | `files/api-bridge/` | Optional module: OpenAI-compatible bridge package (server, respond tool, derivation) |
 | `files/scripts/bootstrap-api-bridge.sh` | Idempotent starter for the bridge server |

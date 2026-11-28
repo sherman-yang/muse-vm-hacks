@@ -208,7 +208,16 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
 台上不能用。第 6 步的命令里，把 `muse-vm` 换成那台 VM 的主机名。
 
 在第 1 步的策略下，这些 VM 之间互相访问不了，也访问不了你的任何设
-备。
+备。如果你的策略允许它们互相访问，一台 VM 要经由 `tailscaled` 才
+能连到另一台，不能直接连（[INSTALL.md](INSTALL.md) 第 7 节）：
+
+- **bridge：** 在 VM 上，给第 6 步的 `curl` 命令加上
+  `--proxy socks5h://localhost:1055`，并换成另一台 VM 的主机名和
+  密钥。
+- **SSH：** `ssh root@muse-vm-2` 直接就能用。对于自己运行 SSH 服务
+  器、而不用 Tailscale SSH 的主机，把这台 VM 的公钥
+  `/home/hatch/.ssh/id_tailnet.pub` 加到那台主机的
+  `authorized_keys` 里，它就会接受这台 VM。
 
 ## 修改 VM 的主机名
 

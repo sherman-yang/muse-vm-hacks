@@ -217,7 +217,17 @@ does not work on another. In the commands of step 6, replace
 `muse-vm` with the VM's hostname.
 
 With the policy from step 1, the VMs cannot reach each other or
-any of your devices.
+any of your devices. If your policy lets them reach each other, a
+VM reaches another through `tailscaled`, not directly
+([INSTALL.md](INSTALL.md) section 7):
+
+- **The bridge:** on the VM, add `--proxy socks5h://localhost:1055`
+  to the `curl` commands of step 6, with the other VM's hostname and
+  key.
+- **SSH:** `ssh root@muse-vm-2` works as it is. A host that runs its
+  own SSH server, rather than Tailscale SSH, accepts the VM once you
+  add the VM's public key, `/home/hatch/.ssh/id_tailnet.pub`, to that
+  host's `authorized_keys`.
 
 ## Rename a VM
 
