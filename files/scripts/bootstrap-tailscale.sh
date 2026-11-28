@@ -55,11 +55,15 @@ fi
 backend() { "$TS" status --json 2>/dev/null | jq -r '.BackendState // "NoState"' 2>/dev/null || echo NoState; }
 
 if ! pgrep -f 'nix-profile/bin/tailscale[d]' >/dev/null; then
-  # Critical: the daemon must NOT inherit the proxy env, registration
-  # through the proxy fails (400 / reset); direct works.
+  # Critical: the daemon must NOT inherit the proxy env, any of the six
+  # variables (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, upper and lower case).
+  # Registration through the proxy fails (400 / reset), and with ALL_PROXY
+  # left in, DERP and control-plane connections go to the proxy and are
+  # dropped, so the node shows offline; direct works.
   # The two local proxies are the VM's own way out to the tailnet:
   # userspace mode adds no interface or routes (INSTALL.md section 7).
-  env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
+  env -u HTTPS_PROXY -u HTTP_PROXY -u ALL_PROXY \
+    -u https_proxy -u http_proxy -u all_proxy \
     setsid "$TSD" --tun=userspace-networking --statedir="$STATE" \
       --socks5-server=localhost:1055 --outbound-http-proxy-listen=localhost:1056 \
       >>"$STATE/tailscaled.log" 2>&1 &

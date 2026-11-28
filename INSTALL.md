@@ -360,7 +360,8 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
 - Daemon start (userspace mode; state in home):
   ```
   mkdir -p /run/tailscale
-  env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
+  env -u HTTPS_PROXY -u HTTP_PROXY -u ALL_PROXY \
+    -u https_proxy -u http_proxy -u all_proxy \
     setsid /home/hatch/bin/tailscaled --tun=userspace-networking \
       --statedir=/home/hatch/.local/state/tailscale \
       --socks5-server=localhost:1055 --outbound-http-proxy-listen=localhost:1056 \
@@ -431,7 +432,11 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   so one saved policy covers all of them.
 - Networking facts: through the env proxy, control registration fails
   (HTTP 400 via :3128; reset via the :3130 tailnet proxy). **Direct works**,
-  hence the proxy env must be removed for the daemon. Direct UDP is dead, so
+  hence the proxy env must be removed for the daemon: all six variables,
+  `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` in upper and lower case.
+  With `ALL_PROXY` left in, the daemon's DERP and control-plane
+  connections go to the proxy and are dropped, and the node shows
+  offline (`Self.Online: false`). Direct UDP is dead, so
   peers are reached via DERP relays over TCP 443. The home relay is the
   region with the lowest measured latency, so it changes over time.
 - **Login persistence:** the node key and control-plane registration live
