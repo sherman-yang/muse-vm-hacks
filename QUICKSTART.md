@@ -123,13 +123,14 @@ in place of `muse-vm`. If the name does not resolve, run
 ## Step 6 (optional). Use the VM's agent as an API
 
 When the setup is done, Muse asks whether you want the API Bridge.
-Say yes, and Muse sets it up. It starts with one key, named
-`initial`. Muse does not print it in chat.
+Say yes, and Muse asks which API key the bridge should accept,
+offering `888888`. Keep it or give your own (letters, digits, `.`,
+`_`, and `-`), then confirm. `888888` is public: any device your
+Tailscale policy lets reach the VM's port 8080 can use the bridge
+with it. Muse sets the bridge up with your key, under the name
+`default`.
 
-Run everything below from your own computer. The `ssh` commands
-run on the VM; the `HOME=/home/hatch` in front of `bridge-key` is
-needed because an SSH login's home directory is `/root`, not the
-bridge's.
+Run everything below from your own computer.
 
 **1. Check that the bridge answers.** No key is needed for this:
 
@@ -139,17 +140,11 @@ curl http://muse-vm:8080/health
 
 It prints `{"status": "ok"}`.
 
-**2. Make a key for this computer.** `add` prints the new key once;
-copy it then. Use a name that says which device holds it:
+**2. Send a real request with the key.** If you gave your own key,
+use it in place of `888888`:
 
 ```bash
-ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key add laptop
-```
-
-**3. Send a real request with that key:**
-
-```bash
-export MUSE_KEY='<the key from step 2>'
+export MUSE_KEY='888888'
 ```
 
 ```bash
@@ -162,19 +157,22 @@ curl http://muse-vm:8080/v1/chat/completions \
 A reply takes several seconds. HTTP 401 means the key is missing or
 wrong.
 
-**4. Retire the `initial` key** once your own key works. This also
-deletes the token file that held it:
+**3. (Optional) Give a device its own key**, to tell it apart in the
+VM's log or to cut it off on its own. `add` prints the new key once;
+copy it then. The `ssh` command runs on the VM; the
+`HOME=/home/hatch` in front of `bridge-key` is needed because an SSH
+login's home directory is `/root`, not the bridge's:
 
 ```bash
-ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key revoke initial
+ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key add laptop
 ```
+
+To cut a device off, `revoke` its name. To accept only such keys,
+revoke `default` as well:
 
 ```bash
-ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
+ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key revoke default
 ```
-
-For each other device, repeat step 2 with its own name. To cut off
-a device, `revoke` its name.
 
 Use these settings in any program that takes an OpenAI-compatible
 API:
@@ -182,7 +180,7 @@ API:
 | Setting | Value |
 |---|---|
 | Base URL | `http://muse-vm:8080/v1` |
-| API key | the device's own key |
+| API key | `888888`, or the key you chose |
 | Model | `muse` |
 
 Good to know:
@@ -191,8 +189,8 @@ Good to know:
   at least, requests are served one at a time, and each one spends
   your normal Muse usage.
 - A key is as powerful as chat access to the agent: the agent follows
-  the instructions in a request and can run commands on the VM. Keep
-  keys private.
+  the instructions in a request and can run commands on the VM.
+  Anyone with the key can do that, and `888888` is public.
 - Calling the VM's own tailnet address from inside the VM gets an
   empty reply. Use the bridge from your other devices.
 - Limits, key management, and upgrades are in
@@ -213,9 +211,9 @@ so step 1 is not repeated. For each new VM:
 4. Log in with `ssh root@muse-vm-2`.
 
 Each VM has its own API Bridge, if you add one: its own base URL
-(`http://muse-vm-2:8080/v1`) and its own keys. A key for one VM
-does not work on another. In the commands of step 6, replace
-`muse-vm` with the VM's hostname.
+(`http://muse-vm-2:8080/v1`) and its own keys. If you keep `888888`
+on each, the same key works on all of them. In the commands of
+step 6, replace `muse-vm` with the VM's hostname.
 
 With the policy from step 1, the VMs cannot reach each other or
 any of your devices. If your policy lets them reach each other, a

@@ -120,13 +120,13 @@ ssh root@muse-vm
 
 ## 第 6 步（可选）：把 VM 的 agent 当 API 用
 
-安装完成后，Muse 会问你要不要 API Bridge。回答要，Muse 就会装
-好。它一开始只有一个密钥，名为 `initial`。Muse 不会在聊天里显示
-它。
+安装完成后，Muse 会问你要不要 API Bridge。回答要，Muse 会问
+bridge 接受哪个 API 密钥，默认是 `888888`。保留它或给一个你自己
+的（只用字母、数字、`.`、`_` 和 `-`），然后确认。`888888` 是公开
+的：你的 Tailscale 策略允许访问 VM 8080 端口的任何设备，都能用它
+调用 bridge。Muse 用你确认的密钥装好 bridge，密钥名为 `default`。
 
-下面所有命令都在你自己的电脑上运行。`ssh` 命令在 VM 上执行；
-`bridge-key` 前面要加 `HOME=/home/hatch`，因为 SSH 登录后的 home
-目录是 `/root`，不是 bridge 的目录。
+下面所有命令都在你自己的电脑上运行。
 
 **1. 确认 bridge 有响应。** 这一步不需要密钥：
 
@@ -136,17 +136,11 @@ curl http://muse-vm:8080/health
 
 输出 `{"status": "ok"}`。
 
-**2. 为这台电脑建一个密钥。** `add` 只显示新密钥一次，要当场复制。
-名字用能看出是哪台设备的：
+**2. 用这个密钥发一次真实请求。** 如果你给了自己的密钥，用它代
+替 `888888`：
 
 ```bash
-ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key add laptop
-```
-
-**3. 用这个密钥发一次真实请求：**
-
-```bash
-export MUSE_KEY='<the key from step 2>'
+export MUSE_KEY='888888'
 ```
 
 ```bash
@@ -158,26 +152,28 @@ curl http://muse-vm:8080/v1/chat/completions \
 
 回复需要几秒钟。HTTP 401 表示没带密钥或密钥不对。
 
-**4. 你自己的密钥能用之后，吊销 `initial` 密钥。** 这也会删掉保存
-它的 token 文件：
+**3.（可选）给某台设备单独一个密钥**，这样在 VM 的日志里能区分
+它，也能单独停用它。`add` 只显示新密钥一次，要当场复制。`ssh` 命
+令在 VM 上执行；`bridge-key` 前面要加 `HOME=/home/hatch`，因为
+SSH 登录后的 home 目录是 `/root`，不是 bridge 的目录：
 
 ```bash
-ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key revoke initial
+ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key add laptop
 ```
+
+要停用某台设备，`revoke` 它的名字。如果只想接受这类单独的密钥，
+把 `default` 也吊销：
 
 ```bash
-ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
+ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key revoke default
 ```
-
-其他每台设备，用各自的名字重复第 2 步。要停用某台设备，`revoke`
-它的名字。
 
 在任何接受 OpenAI 兼容 API 的程序里，使用这些设置：
 
 | Setting | Value |
 |---|---|
 | Base URL | `http://muse-vm:8080/v1` |
-| API key | the device's own key |
+| API key | `888888`, or the key you chose |
 | Model | `muse` |
 
 需要知道的：
@@ -185,7 +181,8 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
 - 每个请求都是一次完整的 Muse agent 回合。至少需要几秒钟，请求按
   顺序一个一个处理，每次都消耗你正常的 Muse 用量。
 - 密钥和这个 agent 的聊天权限一样强：agent 会照请求里的指令做
-  事，可以在 VM 上运行命令。请保管好密钥。
+  事，可以在 VM 上运行命令。有密钥的人都能这样做，而 `888888` 是
+  公开的。
 - 在 VM 内部访问它自己的 tailnet 地址会得到空回复。请从你的其他
   设备使用 bridge。
 - 限制、密钥管理和升级见 [INSTALL.md](INSTALL.md) 第 11 节。
@@ -204,8 +201,9 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
 4. 用 `ssh root@muse-vm-2` 登录。
 
 如果装了 API Bridge，每台 VM 都有自己的：自己的 Base URL
-（`http://muse-vm-2:8080/v1`）和自己的密钥。一台 VM 的密钥在另一
-台上不能用。第 6 步的命令里，把 `muse-vm` 换成那台 VM 的主机名。
+（`http://muse-vm-2:8080/v1`）和自己的密钥。如果每台都保留
+`888888`，同一个密钥在所有 VM 上都能用。第 6 步的命令里，把
+`muse-vm` 换成那台 VM 的主机名。
 
 在第 1 步的策略下，这些 VM 之间互相访问不了，也访问不了你的任何设
 备。如果你的策略允许它们互相访问，一台 VM 要经由 `tailscaled` 才

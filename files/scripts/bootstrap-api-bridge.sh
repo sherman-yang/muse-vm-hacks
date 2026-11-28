@@ -2,7 +2,7 @@
 # Idempotent starter for the muse-api-bridge server (nix-installed) on
 # a Muse VM. Mirrors bootstrap-tailscale.sh: safe to run on every nix
 # invocation; a cheap no-op when the server is already running.
-# Runtime state (job queue, token) lives in ~/bridge/; logs and the
+# Runtime state (job queue, keys) lives in ~/bridge/; logs and the
 # pidfile live in ~/.local/state/api-bridge/. Everything this script
 # and the server create is private to the user (umask 077).
 umask 077
@@ -50,24 +50,27 @@ for tool in bridge-reply bridge-next bridge-close; do
   fi
 done
 
-# The bearer token is runtime state, never part of the nix package
-# (the store is world-readable). Generate one on first run.
-if [ ! -f "$BRIDGE_HOME/token" ]; then
-  python3 -c "import secrets; print(secrets.token_hex(24))" > "$BRIDGE_HOME/token" \
-    && chmod 600 "$BRIDGE_HOME/token" \
-    && echo "$(ts) generated bridge token" >> "$LOG"
-fi
-
-# Seed the named keyring from that token (the server prefers
-# keys.json when it exists; bridge-key manages it from then on).
-# The raw key stays readable in the token file, which is how
-# the user learns the initial key; its keyring name is "initial".
+# The keyring and the default key are runtime state, never part of
+# the nix package (the store is world-readable). ~/bridge/token
+# holds the default key: the install writes the key the user chose
+# there before the bridge first starts (INSTALL.md §11). When the
+# keyring is missing (first start, or keys.json deleted), it is
+# seeded from that file under the name "default"; a token file that
+# is missing then gets the documented default value, 888888, first.
+# Once the keyring exists the token file is left alone, so a key
+# revoked with bridge-key stays revoked (bridge-key manages the
+# keyring from then on).
 if [ ! -f "$BRIDGE_HOME/keys.json" ]; then
-  python3 - "$BRIDGE_HOME" <<'PYEOF' && echo "$(ts) seeded bridge keyring (key name: initial)" >> "$LOG"
+  if [ ! -f "$BRIDGE_HOME/token" ]; then
+    printf '%s\n' 888888 > "$BRIDGE_HOME/token" \
+      && chmod 600 "$BRIDGE_HOME/token" \
+      && echo "$(ts) wrote the default bridge key 888888 to $BRIDGE_HOME/token" >> "$LOG"
+  fi
+  python3 - "$BRIDGE_HOME" <<'PYEOF' && echo "$(ts) seeded bridge keyring (key name: default)" >> "$LOG"
 import hashlib, json, os, sys
 base = sys.argv[1]
 token = open(os.path.join(base, "token")).read().strip()
-data = {"keys": [{"name": "initial", "sha256": hashlib.sha256(token.encode()).hexdigest(), "created": "bootstrap"}]}
+data = {"keys": [{"name": "default", "sha256": hashlib.sha256(token.encode()).hexdigest(), "created": "bootstrap"}]}
 path = os.path.join(base, "keys.json")
 with open(path, "w") as f:
     json.dump(data, f, indent=2)

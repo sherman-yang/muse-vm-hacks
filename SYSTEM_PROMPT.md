@@ -48,10 +48,9 @@ alternatives.
    want the optional OpenAI-compatible API bridge described in
    INSTALL.md §11, which lets programs and agents on my other
    devices send requests to this VM's agent. If I say yes, set
-   it up following §11. Do not print the API key in chat: tell
-   me to read it myself over SSH (cat /home/hatch/bridge/token), and to
-   create a named key for each device with bridge-key and then
-   revoke the key named "initial".
+   it up following §11, which starts by asking me for the
+   bridge's API key. Do not repeat the key in chat afterwards:
+   tell me to read it myself over SSH (cat /home/hatch/bridge/token).
    If I say no, finish without it; it can be added later by
    following the same section.
 ```

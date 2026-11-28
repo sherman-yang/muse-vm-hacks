@@ -73,7 +73,7 @@ special case: a block between `# BEGIN local-only` and
 | `files/bin/xattr-retry.c` | `/home/hatch/workspace/nix/xattr-retry.c` |
 | `files/ssh/tailnet.conf` | `/home/hatch/.ssh/tailnet.conf` |
 
-With `--with-bridge` (run it only at §11 step 2, after the bridge
+With `--with-bridge` (run it only at §11 step 3, after the bridge
 package is installed: the watchdog of §6 treats a set bridge flag
 without a running server as a failure), the script also installs
 `files/scripts/bootstrap-api-bridge.sh` and
@@ -586,9 +586,9 @@ Components (all in this repo):
 - `files/scripts/bootstrap-api-bridge.sh`: idempotent starter,
   run by nixwrap on every nix invocation when the flag
   `/home/hatch/.config/vm-api-bridge/autostart` exists. It ensures
-  the runtime state in `~/bridge/` (job queue directories; on
-  first run it also generates the initial API key and seeds
-  the keyring described under "API keys" below; all of it is
+  the runtime state in `~/bridge/` (job queue directories; when
+  the keyring is missing it seeds it with the default API key
+  from `~/bridge/token`, as described under "API keys" below; all of it is
   runtime state and never enters the Nix store), keeps the
   `~/bridge/bin/` symlinks pointed at the tool copies in
   `~/bridge/src/` (the Nix profile paths resolve into `/nix`,
@@ -636,34 +636,48 @@ whether they echo them back.
 
 Enablement, in order:
 
-1. Install the package: `nix-env -f files/api-bridge/api-bridge.nix -i`
+1. Ask the user which API key the bridge should accept, offering
+   `888888` as the default. Say plainly that `888888` is the
+   published default, so anyone can know it: any device the
+   Tailscale policy lets reach port 8080 can use it, and a key is
+   as powerful as chat access to this agent. Keep the default or
+   take the user's own key (letters, digits, `.`, `_`, and `-`
+   only), and wait for their confirmation. Write it before anything
+   starts the bridge (step 3 creates the autostart flag that does):
+
+       mkdir -p /home/hatch/bridge
+       (umask 077; printf '%s\n' '<key>' > /home/hatch/bridge/token)
+
+   Skip this step when `/home/hatch/bridge/keys.json` already
+   exists: the bridge has its keys, and recovery keeps them.
+2. Install the package: `nix-env -f files/api-bridge/api-bridge.nix -i`
    (adjust the path to the repo checkout).
-2. Run `sh files/scripts/install-files.sh --with-bridge`
+3. Run `sh files/scripts/install-files.sh --with-bridge`
    from the repo root: it installs the module's two scripts,
    copies the bridge tool sources to `~/bridge/src/` (without
    them the bootstrap creates no `~/bridge/bin/` links and the
    worker cannot answer any job), and creates its autostart
    flag.
-3. Create a dedicated side chat for bridge traffic (title it
+4. Create a dedicated side chat for bridge traffic (title it
    "API Bridge") and note its chat id.
-4. Register the hook: id `api-bridge`, script
+5. Register the hook: id `api-bridge`, script
    `~/hooks/scripts/api-bridge.sh`, poll interval 5 s, timeout 30 s,
-   delivery `{surface: "side_chat", to: "<the chat id from step 3>}`,
+   delivery `{surface: "side_chat", to: "<the chat id from step 4>}`,
    and the prompt below. Dry-run it (empty queue: silent), then
    enable it.
-5. Run any
+6. Run any
    nix command once to start the server through the bootstrap.
-6. Verify: `curl 127.0.0.1:8080/health` returns `{"status": "ok"}`,
+7. Verify: `curl 127.0.0.1:8080/health` returns `{"status": "ok"}`,
    and an authorized `POST /v1/chat/completions` (header
    `Authorization: Bearer $(cat ~/bridge/token)`, so the key is read
    by the shell and never printed) returns a
    completion. From another tailnet device, the base URL is
    `http://<hostname or tailnet IP>:8080/v1`, model id `muse`.
-7. Do not print the API key in chat. Tell the user how to get it
+8. Do not repeat the API key in chat. Tell the user how to read it
    themselves ("API keys" below): over SSH,
    `cat /home/hatch/bridge/token`.
 
-Upgrading a VM that already runs the bridge: repeat steps 1 and 2
+Upgrading a VM that already runs the bridge: repeat steps 2 and 3
 (the package holds the server, `~/bridge/src/` holds the tools, and
 the two must be the same version), then stop the running server
 (`kill "$(cat ~/.local/state/api-bridge/server.pid)"`) and run any
@@ -720,19 +734,26 @@ before reading the request body and never logs query strings.
 
 ### API keys
 
-Clients authenticate with named keys. One default key is
-created automatically when the bridge first starts; more
-keys can be added at any time.
+Clients authenticate with named keys. The bridge starts with
+one key, named `default`; more keys can be added at any time.
 
-**The default key.** On the bridge's first start, the
-bootstrap script generates a random key (48 hexadecimal
-characters) and writes it to `~/bridge/token`, with file
-permissions 600. That file is the only place the raw
-default key is kept. The bootstrap also creates the
-keyring, `~/bridge/keys.json`, registering the same key
-under the name `initial`; the keyring stores only the
-key's SHA-256 hash, its name, and its creation date, never
-a raw key.
+**The default key.** The user chooses it during enablement
+(step 1), with `888888` offered as the default. It is kept in
+`~/bridge/token`, with file permissions 600, the only place
+the raw value is stored. On the bridge's first start the
+bootstrap script creates the keyring, `~/bridge/keys.json`,
+registering that value under the name `default`; if the token
+file is missing at that point, it writes `888888` there first.
+The keyring stores only the key's SHA-256 hash, its name, and
+its creation date, never a raw key.
+
+`888888` is published here, so anyone can know it. With it,
+any device the Tailscale policy lets reach port 8080 can use
+the bridge, with the full power of chat access to this agent.
+Under the example policy those are the owner's own devices;
+a policy that lets other devices reach the VM (other Muse VMs,
+say) gives them the same access. To limit it, choose another
+default key in step 1, or add named keys and revoke `default`.
 
 **Getting the default key.** Read the file on the VM:
 
@@ -741,9 +762,8 @@ a raw key.
 The value it prints is the API key: give it to the client
 program as its API key (for example, an OpenAI client's
 `apiKey` setting). The user reads it over SSH; the agent does
-not print it in chat, where it would stay in the chat history.
-Anyone with shell access to the VM can retrieve it the same
-way until the key is revoked.
+not repeat it in chat. Anyone with shell access to the VM can
+retrieve it the same way until the key is revoked.
 
 **Adding more keys.** Use the packaged `bridge-key` tool
 (also linked at `~/bridge/bin/bridge-key`). The tool finds the
@@ -758,11 +778,10 @@ not `/home/hatch` (an SSH login may have another) run it as
 - `bridge-key revoke <name>`: remove a key; that client
   receives 401s from then on, and other clients are
   unaffected. If `~/bridge/token` holds the revoked key (the
-  default key `initial`), the command deletes that file too,
-  so the key cannot be registered again.
+  key `default`), the command deletes that file too.
 
-Give each device its own named key, and revoke `initial`
-once no client uses it. The server reloads `keys.json`
+A device that should be told apart in the log, or cut off on
+its own, gets its own named key. The server reloads `keys.json`
 whenever it changes, so changes apply without a restart,
 and it logs the key's name with each job
 (`job ... queued key=<name>`). That log name is the only
@@ -771,9 +790,9 @@ mode here, so every client presents as 127.0.0.1 regardless
 of which device connected. The keyring is the only source of
 valid keys: if `keys.json` is ever deleted, the server
 refuses every request until a keyring exists again. The next
-bootstrap run (any nix command) rebuilds it: from
-`~/bridge/token` when that file still exists (the key
-`initial`), otherwise with a newly generated default key
-written to `~/bridge/token`. Named keys other than `initial`
-are gone with the file and are created again with
-`bridge-key add`.
+bootstrap run (any nix command) rebuilds it with the single
+key `default`: from `~/bridge/token` when that file still
+exists, otherwise from `888888`, written to `~/bridge/token`
+first (so a revoked `default` comes back as `888888`). Named
+keys other than `default` are gone with the file and are
+created again with `bridge-key add`.

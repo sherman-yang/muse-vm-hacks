@@ -20,7 +20,8 @@ Give your Muse VM three things it doesn't ship with:
    OpenAI-compatible chat completions API on the tailnet, so
    programs and agents on your other devices can send requests
    to it. The agent asks during installation whether you want
-   it configured.
+   it configured, and which API key it should accept (default
+   `888888`).
 
 ## Quick start
 
@@ -152,8 +153,11 @@ the instructions in the request and can use everything it can use
 in chat, including running commands on the VM. Text that a client
 program passes along from elsewhere (a web page, a document, an
 email) reaches the agent as part of the request, so instructions
-hidden in such text can be acted on. Keep the keys private, give
-each device its own, and be deliberate about which programs you
+hidden in such text can be acted on. The default key, `888888`,
+is public: any device the Tailscale policy lets reach the VM's
+port 8080 can use it. Choose your own key during installation if
+that matters to you, give a device its own key to tell it apart
+or cut it off alone, and be deliberate about which programs you
 point at the bridge. The receive-only policy below is what keeps
 the agent, whatever it is told, from reaching your other devices.
 
