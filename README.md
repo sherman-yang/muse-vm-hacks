@@ -31,11 +31,15 @@ checks, and how to use the API Bridge. In outline:
 Installation is performed by a Muse agent, not manually:
 
 1. Copy the prompt block from [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md)
-   and send it to Muse in chat. The block has one line to edit: the
-   hostname the VM takes on your tailnet (`muse-vm` unless you
-   change it; give each VM its own name if you set up several).
+   and send it to Muse in chat. Nothing in the block needs
+   editing.
 2. Muse clones this repository and follows [INSTALL.md](INSTALL.md).
-3. The process pauses at four points for user action:
+3. The process pauses at five points for user action:
+   - **The hostname.** Muse proposes a name for the VM on your
+     tailnet (`muse-vm`, or the name saved by an earlier install
+     on this VM). Keep it or give another, then confirm. Give each
+     VM its own name if you set up several. Muse saves the name on
+     the VM, and recovery reuses it.
    - **Permissions settings.** In the Muse app or web UI, under
      Settings > Permissions, enable **Other TCP connections** and
      **External DNS lookups** (Direct network protocols, each is a

@@ -87,17 +87,18 @@ network protocols** and turn on:
 ## Step 3. Send the setup prompt to Muse
 
 1. Open [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md) and copy the block.
-2. To name the VM something other than `muse-vm`, change the
-   hostname line in the block.
-3. Send the block to Muse in chat.
+2. Send the block to Muse in chat. Nothing in it needs editing.
 
-## Step 4. Answer Muse three times
+## Step 4. Answer Muse four times
 
-Muse stops and waits for you at three points:
+Muse stops and waits for you at four points:
 
-1. It asks whether the policy is saved. Say yes.
-2. It gives you a login link. Open it and approve the VM.
-3. A burst of "wants to connect" prompts appears. Approve them. The
+1. It proposes a hostname for the VM on your tailnet, `muse-vm`
+   by default. Keep it or give another, then confirm. Muse saves
+   it on the VM and uses it from then on.
+2. It asks whether the policy is saved. Say yes.
+3. It gives you a login link. Open it and approve the VM.
+4. A burst of "wants to connect" prompts appears. Approve them. The
    set is finite, and the prompts stop.
 
 Muse tells you when the setup has passed its checks.
@@ -110,8 +111,9 @@ From your computer:
 ssh root@muse-vm
 ```
 
-If the name does not resolve, run `tailscale status` and use the
-VM's `100.x.y.z` address instead.
+If you chose another hostname in step 4, use it here and in step 6
+in place of `muse-vm`. If the name does not resolve, run
+`tailscale status` and use the VM's `100.x.y.z` address instead.
 
 ## Step 6 (optional). Use the VM's agent as an API
 
@@ -198,11 +200,11 @@ so step 1 is not repeated. For each new VM:
 
 1. In that VM's Muse, check the two settings from step 2 and turn
    them on if they are off.
-2. Send the setup prompt from step 3 with a hostname no other VM
-   uses, for example `muse-vm-2`.
-3. When Muse asks whether the policy is saved, say it already is.
-   Then approve the login link and the connection prompts as in
-   step 4.
+2. Send the setup prompt as in step 3.
+3. When Muse proposes a hostname, give one no other VM uses, for
+   example `muse-vm-2`. When it asks whether the policy is saved,
+   say it already is. Then approve the login link and the
+   connection prompts as in step 4.
 4. Log in with `ssh root@muse-vm-2`.
 
 Each VM has its own API Bridge, if you add one: its own base URL
@@ -220,10 +222,17 @@ Either way works:
 - **In the Tailscale admin console:** under **Machines**, open the
   menu to the right of the VM, choose **Edit machine name**, enter
   the new name, uncheck **Auto-generate from OS hostname**, and save.
-- **On the VM**, from your own computer:
+  Then save the new name on the VM too, so that a rejoin uses it:
 
   ```bash
-  ssh root@muse-vm /home/hatch/bin/tailscale set --hostname=<new-name>
+  ssh root@<new-name> "echo <new-name> > /home/hatch/.config/vm-tailscale/hostname"
+  ```
+
+- **On the VM**, from your own computer. This renames the VM and
+  saves the new name in one step:
+
+  ```bash
+  ssh root@muse-vm "/home/hatch/bin/tailscale set --hostname=<new-name> && echo <new-name> > /home/hatch/.config/vm-tailscale/hostname"
   ```
 
 Afterwards, use the new name everywhere: `ssh root@<new-name>` and

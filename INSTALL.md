@@ -24,9 +24,22 @@ only), skip to the §9 checklist instead.
    Tailscale start (the DERP sweep, §7). There is no auto-approve; warn
    them it's coming, once, instead of apologizing per prompt.
 
-**The VM's hostname:** the setup prompt names it (`muse-vm` when the
-user did not change it). Use that name wherever this guide writes
-`<hostname>`. A user with several VMs gives each its own name.
+**The VM's hostname: ask first.** Before Phase B, ask the user which
+hostname the VM takes on their tailnet. Offer a default: the name in
+`/home/hatch/.config/vm-tailscale/hostname` if that file exists (an
+earlier install on this VM), otherwise `muse-vm`. The user keeps it
+or gives another; a user with several VMs gives each its own name.
+Accept only letters, digits, and hyphens; otherwise say so and ask
+again. Repeat the name back, wait for the user to confirm it, then
+save it:
+```
+mkdir -p /home/hatch/.config/vm-tailscale
+echo '<name>' > /home/hatch/.config/vm-tailscale/hostname
+```
+The file is in the home directory, so it survives reboots and VM
+replacements. Wherever this guide writes `<hostname>`, use the name in
+that file; if a later step needs it and the file is missing, ask the
+user as above first.
 
 **Phase B: lay down the files:** run
 `sh files/scripts/install-files.sh` from the repo root. The script
@@ -89,8 +102,10 @@ is saved (step 2 above), then start the daemon and run `up` exactly as
 in §7 and present the login URL to the user (step 3 above).
 Afterwards verify
 `tailscale status --json` shows `BackendState: Running`, `Online: true`,
-`Health: []`, and `tag:muse` in `Self.Tags`. Done means the user can
-`ssh root@<hostname>` from their own
+`Health: []`, and `tag:muse` in `Self.Tags`. Compare the first label
+of `Self.DNSName` with the saved hostname; if they differ, tell the
+user the name the VM actually got, and change nothing on your own.
+Done means the user can `ssh root@<hostname>` from their own
 device. From then on, reboots self-recover the whole stack; your only
 recurring job is not to be surprised by it.
 
@@ -340,7 +355,9 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
     setsid /home/hatch/bin/tailscaled --tun=userspace-networking \
       --statedir=/home/hatch/.local/state/tailscale \
       >/home/hatch/.local/state/tailscale/tailscaled.log 2>&1 &
-  /home/hatch/bin/tailscale up --ssh --hostname=<hostname> --advertise-tags=tag:muse
+  /home/hatch/bin/tailscale up --ssh \
+    --hostname="$(cat /home/hatch/.config/vm-tailscale/hostname)" \
+    --advertise-tags=tag:muse
   ```
 - The node joins as `tag:muse`, not as the user: the user approves
   the login, and from then on the node's identity is the tag and the
@@ -349,9 +366,10 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   Never run `up` without `--advertise-tags=tag:muse`: an untagged
   node joins under the user's own identity with the user's access to
   every device on the tailnet.
-- `<hostname>` is the name from the setup prompt (§0). Several VMs
-  on one tailnet each take their own hostname and all carry the same
-  tag, so one saved policy covers all of them.
+- The hostname is the one the user confirmed in §0, read from
+  `/home/hatch/.config/vm-tailscale/hostname`. Several VMs on one
+  tailnet each take their own hostname and all carry the same tag,
+  so one saved policy covers all of them.
 - Networking facts: through the env proxy, control registration fails
   (HTTP 400 via :3128; reset via the :3130 tailnet proxy). **Direct works**,
   hence the proxy env must be removed for the daemon. Direct UDP is dead, so

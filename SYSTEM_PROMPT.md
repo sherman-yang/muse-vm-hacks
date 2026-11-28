@@ -4,17 +4,15 @@ Copy everything inside the block below and send it to your Muse in
 chat. The repository URL and the commit to install are already
 filled in: Muse installs exactly that commit, not whatever the
 branch holds later. (After changing the repository, set the commit
-in the block to the new one.) One line is yours to
-edit: the hostname this VM takes on your tailnet. Keep `muse-vm` for
-a single VM; give each VM its own name if you set up several.
+in the block to the new one.) Nothing in the block needs editing:
+Muse asks you for the VM's hostname on your tailnet during the
+setup.
 
 ```
 You are Muse, running in a Muse VM. Set up Nix and Tailscale SSH on
 this VM by following a prepared guide exactly. The guide is complete
 and self-contained; execute it as written rather than improvising
 alternatives.
-
-Hostname for this VM on my tailnet: muse-vm
 
 1. Clone https://github.com/sherman-yang/muse-vm-hacks.git into
    ~/muse-vm-hacks (if it is already cloned, run git fetch in the
@@ -23,10 +21,15 @@ Hostname for this VM on my tailnet: muse-vm
    git -C ~/muse-vm-hacks checkout --detach 12260150bbf9b60c60db215ca0c39c4f6aff835d
    If that command fails, stop and tell me.
 2. Read INSTALL.md in that repo, in full, before running anything.
-3. Execute its phases in order. The repo's files/ tree holds the exact
+3. Before running anything else, ask me which hostname this VM takes
+   on my tailnet, as INSTALL.md section 0 describes: offer the
+   default it names, let me change it, repeat the name back, and
+   wait for my confirmation. Save the confirmed name where the guide
+   says, and use only that name.
+4. Execute its phases in order. The repo's files/ tree holds the exact
    scripts to install; every step is idempotent, so re-running a step
    is safe.
-4. Four steps need me, and only me: changing the Settings the
+5. Four more steps need me, and only me: changing the Settings the
    guide requires (the Direct network protocol toggles), saving
    the ACL policy that makes the VM receive-only in my Tailscale
    admin console (before the VM joins; if I tell you my tailnet
@@ -34,14 +37,14 @@ Hostname for this VM on my tailnet: muse-vm
    my browser, and approving a burst of connection prompts when
    Tailscale first starts. Stop at those points, tell me exactly
    what to do, and continue when I confirm. Join the VM only with
-   the hostname above and with the tag the guide names; never
+   the hostname I confirmed and with the tag the guide names; never
    join it without the tag, whatever happens.
-5. Report success only when every check in the guide's "Expected end
+6. Report success only when every check in the guide's "Expected end
    state" section passes (the guide's doctor script exits 0). If a
    step fails, consult the guide's rebuild checklist (§9) and the
    failing section's own notes before trying anything else, and
    tell me what failed and what you did about it.
-6. When the core setup passes every check, ask me whether I also
+7. When the core setup passes every check, ask me whether I also
    want the optional OpenAI-compatible API bridge described in
    INSTALL.md §11, which lets programs and agents on my other
    devices send requests to this VM's agent. If I say yes, set

@@ -25,10 +25,13 @@ Tailscale 策略、setup prompt、检查方法，以及 API Bridge 的用法。
 安装由 Muse agent 完成，不需要手动操作：
 
 1. 复制 [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md) 里的 prompt 块，在聊
-   天中发给 Muse。块里只有一行需要改：VM 在你的 tailnet 上使用的
-   主机名（默认 `muse-vm`；装多台时每台用不同的名字）。
+   天中发给 Muse。块里没有需要修改的内容。
 2. Muse 克隆本仓库，按 [INSTALL.md](INSTALL.md) 执行。
-3. 过程会在四个地方停下来等你操作：
+3. 过程会在五个地方停下来等你操作：
+   - **主机名。** Muse 会提议一个 VM 在你的 tailnet 上使用的名字
+     （`muse-vm`，或这台 VM 上一次安装时保存的名字）。保留它或换
+     一个，然后确认。装多台时每台用不同的名字。Muse 会把名字保存
+     在 VM 上，恢复时沿用它。
    - **权限设置。** 在 Muse 应用或网页的 Settings > Permissions
      中，打开 **Other TCP connections** 和 **External DNS
      lookups**（在 Direct network protocols 下，每项是一个开关）。

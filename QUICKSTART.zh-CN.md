@@ -87,16 +87,17 @@ network protocols**，打开：
 ## 第 3 步：把 setup prompt 发给 Muse
 
 1. 打开 [SYSTEM_PROMPT.md](SYSTEM_PROMPT.md)，复制其中的文本块。
-2. 如果想给 VM 起 `muse-vm` 以外的名字，修改块里的主机名那一行。
-3. 在聊天中把整块文字发给 Muse。
+2. 在聊天中把整块文字发给 Muse。块里没有需要修改的内容。
 
-## 第 4 步：回答 Muse 三次
+## 第 4 步：回答 Muse 四次
 
-Muse 会在三个地方停下来等你：
+Muse 会在四个地方停下来等你：
 
-1. 问你策略是否已保存。回答是。
-2. 给你一个登录链接。打开它并批准这台 VM。
-3. 弹出一批 "wants to connect" 提示。全部批准。提示的数量有限，
+1. 提议 VM 在你的 tailnet 上使用的主机名，默认是 `muse-vm`。保留
+   它或换一个，然后确认。Muse 会把它保存在 VM 上，以后一直使用。
+2. 问你策略是否已保存。回答是。
+3. 给你一个登录链接。打开它并批准这台 VM。
+4. 弹出一批 "wants to connect" 提示。全部批准。提示的数量有限，
    批准完就不再出现。
 
 安装通过检查后，Muse 会告诉你。
@@ -109,7 +110,8 @@ Muse 会在三个地方停下来等你：
 ssh root@muse-vm
 ```
 
-如果名字解析不了，运行 `tailscale status`，改用 VM 的
+如果你在第 4 步选了别的主机名，这里和第 6 步都用它代替
+`muse-vm`。如果名字解析不了，运行 `tailscale status`，改用 VM 的
 `100.x.y.z` 地址。
 
 ## 第 6 步（可选）：把 VM 的 agent 当 API 用
@@ -190,10 +192,10 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
 台新 VM：
 
 1. 在那台 VM 的 Muse 里，检查第 2 步的两个设置，关着的就打开。
-2. 按第 3 步发送 setup prompt，主机名用一个其他 VM 都没用过的，比
-   如 `muse-vm-2`。
-3. Muse 问策略是否已保存时，回答已经保存了。然后像第 4 步那样批准
-   登录链接和连接提示。
+2. 按第 3 步发送 setup prompt。
+3. Muse 提议主机名时，给一个其他 VM 都没用过的，比如
+   `muse-vm-2`。Muse 问策略是否已保存时，回答已经保存了。然后像第
+   4 步那样批准登录链接和连接提示。
 4. 用 `ssh root@muse-vm-2` 登录。
 
 如果装了 API Bridge，每台 VM 都有自己的：自己的 Base URL
@@ -209,11 +211,18 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
 
 - **在 Tailscale 管理后台：** 在 **Machines** 中，打开 VM 右边的
   菜单，选择 **Edit machine name**，输入新名字，取消勾选
-  **Auto-generate from OS hostname**，然后保存。
-- **在 VM 上**，从你自己的电脑运行：
+  **Auto-generate from OS hostname**，然后保存。之后把新名字也
+  保存到 VM 上，这样重新加入时会用它：
 
   ```bash
-  ssh root@muse-vm /home/hatch/bin/tailscale set --hostname=<new-name>
+  ssh root@<new-name> "echo <new-name> > /home/hatch/.config/vm-tailscale/hostname"
+  ```
+
+- **在 VM 上**，从你自己的电脑运行。这一条命令同时改名并保存新名
+  字：
+
+  ```bash
+  ssh root@muse-vm "/home/hatch/bin/tailscale set --hostname=<new-name> && echo <new-name> > /home/hatch/.config/vm-tailscale/hostname"
   ```
 
 改名之后，所有地方都用新名字：`ssh root@<new-name>` 和
