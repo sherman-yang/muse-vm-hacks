@@ -40,11 +40,12 @@ Installation is performed by a Muse agent, not manually:
      on this VM). Keep it or give another, then confirm. Give each
      VM its own name if you set up several. Muse saves the name on
      the VM, and recovery reuses it.
-   - **Permissions settings.** In the Muse app or web UI, under
-     Settings > Permissions, enable **Other TCP connections** and
-     **External DNS lookups** (Direct network protocols, each is a
-     toggle). The remaining protocol toggles are not needed for
-     this setup.
+   - **Permissions settings.** In the Muse web app or the Mac app
+     (the iPhone and Android apps do not have this screen), under
+     Settings > Permissions > Manage permissions > Direct network
+     protocols, switch **Other TCP connections** and **External
+     DNS lookups** from Deny to Ask. The remaining protocol rows
+     are not needed for this setup.
    - **The ACL policy.** Save the receive-only policy described
      under Security below in the Tailscale admin console, and tell
      Muse it is saved. This comes before the login: the VM joins

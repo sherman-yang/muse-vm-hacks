@@ -76,13 +76,17 @@ following "Security" in [README.md](README.md).
 
 You do this step once. More VMs later join with the same tag.
 
-## Step 2. Turn on two Muse settings
+## Step 2. Switch two Muse settings to Ask
 
-In the Muse app or web UI, go to **Settings > Permissions > Direct
-network protocols** and turn on:
+This screen is only in the Muse web app (in a browser on a computer)
+and the Mac app. The iPhone and Android apps do not have it.
 
-- **Other TCP connections**
-- **External DNS lookups**
+1. Open Settings from the menu icon at the bottom of the left rail.
+2. Go to **Permissions > Manage permissions > Direct network
+   protocols**.
+3. Switch these two rows from **Deny** to **Ask**:
+   - **Other TCP connections**
+   - **External DNS lookups**
 
 ## Step 3. Send the setup prompt to Muse
 
@@ -198,8 +202,8 @@ Good to know:
 The saved policy already covers every VM that carries `tag:muse`,
 so step 1 is not repeated. For each new VM:
 
-1. In that VM's Muse, check the two settings from step 2 and turn
-   them on if they are off.
+1. In that VM's Muse web app, check the two settings from step 2
+   and switch them to Ask if they are on Deny.
 2. Send the setup prompt as in step 3.
 3. When Muse proposes a hostname, give one no other VM uses, for
    example `muse-vm-2`. When it asks whether the policy is saved,

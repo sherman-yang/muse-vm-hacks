@@ -76,13 +76,17 @@ English: [QUICKSTART.md](QUICKSTART.md)
 
 这一步只做一次。以后的 VM 用同一个标签加入。
 
-## 第 2 步：打开 Muse 的两个设置
+## 第 2 步：把 Muse 的两个设置改成 Ask
 
-在 Muse 应用或网页中，进入 **Settings > Permissions > Direct
-network protocols**，打开：
+这个页面只在 Muse 网页版（在电脑浏览器里打开）和 Mac 应用里有。
+iPhone 和 Android 应用里没有。
 
-- **Other TCP connections**
-- **External DNS lookups**
+1. 从左侧栏底部的菜单图标打开 Settings。
+2. 进入 **Permissions > Manage permissions > Direct network
+   protocols**。
+3. 把这两行从 **Deny** 改成 **Ask**：
+   - **Other TCP connections**
+   - **External DNS lookups**
 
 ## 第 3 步：把 setup prompt 发给 Muse
 
@@ -191,7 +195,8 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list
 已保存的策略覆盖所有带 `tag:muse` 的 VM，所以第 1 步不用重复。每
 台新 VM：
 
-1. 在那台 VM 的 Muse 里，检查第 2 步的两个设置，关着的就打开。
+1. 在那台 VM 的 Muse 网页版里，检查第 2 步的两个设置，还是 Deny
+   的就改成 Ask。
 2. 按第 3 步发送 setup prompt。
 3. Muse 提议主机名时，给一个其他 VM 都没用过的，比如
    `muse-vm-2`。Muse 问策略是否已保存时，回答已经保存了。然后像第

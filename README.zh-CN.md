@@ -32,10 +32,11 @@ Tailscale 策略、setup prompt、检查方法，以及 API Bridge 的用法。
      （`muse-vm`，或这台 VM 上一次安装时保存的名字）。保留它或换
      一个，然后确认。装多台时每台用不同的名字。Muse 会把名字保存
      在 VM 上，恢复时沿用它。
-   - **权限设置。** 在 Muse 应用或网页的 Settings > Permissions
-     中，打开 **Other TCP connections** 和 **External DNS
-     lookups**（在 Direct network protocols 下，每项是一个开关）。
-     其余协议开关本安装不需要。
+   - **权限设置。** 在 Muse 网页版或 Mac 应用中（iPhone 和 Android
+     应用没有这个页面），进入 Settings > Permissions > Manage
+     permissions > Direct network protocols，把 **Other TCP
+     connections** 和 **External DNS lookups** 从 Deny 改成 Ask。
+     其余协议行本安装不需要。
    - **ACL 策略。** 在 Tailscale 管理后台保存下文"安全"一节描述
      的"只进不出"策略，然后告诉 Muse 已保存。这一步在登录之前：
      VM 加入时使用的标签由这份策略定义。tailnet 里已经有这份策略

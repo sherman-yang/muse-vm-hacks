@@ -30,7 +30,7 @@ alternatives.
    scripts to install; every step is idempotent, so re-running a step
    is safe.
 5. Four more steps need me, and only me: changing the Settings the
-   guide requires (the Direct network protocol toggles), saving
+   guide requires (the Direct network protocol switches, in the Muse web app), saving
    the ACL policy that makes the VM receive-only in my Tailscale
    admin console (before the VM joins; if I tell you my tailnet
    already has it, go on), approving the VM's Tailscale login in
