@@ -18,7 +18,7 @@ alternatives.
    ~/muse-vm-hacks (if it is already cloned, run git fetch in the
    existing copy instead). Then check out exactly this commit, and
    use the files of no other:
-   git -C ~/muse-vm-hacks checkout --detach 6930ec6b8ca64d6568f982acd674eee9e0a814b1
+   git -C ~/muse-vm-hacks checkout --detach dc578401f7e7b3a907c5a7ba15ce05b8b9e1a338
    If that command fails, stop and tell me.
 2. Read INSTALL.md in that repo, in full, before running anything.
 3. Before running anything else, ask me which hostname this VM takes
