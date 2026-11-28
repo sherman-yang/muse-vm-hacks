@@ -21,7 +21,9 @@ only), skip to the §9 checklist instead.
    policy saved (an earlier VM), it persists server-side and covers
    this VM too; don't duplicate it. The README's Security section is
    the user's step-by-step.
-3. Approve the Tailscale login URL in their browser when you present it.
+3. Approve the Tailscale login URL in their browser. Post the full
+   link in chat the moment it appears; never wait for `up` to finish
+   (§7).
 4. Approve the burst of per-IP "wants to connect" prompts that follows a
    Tailscale start (the DERP sweep, §7). There is no auto-approve; warn
    them it's coming, once, instead of apologizing per prompt, and
@@ -105,7 +107,8 @@ recovery poll followed by short silent polls.
 
 **Phase E: Tailscale:** confirm with the user that the §7 ACL policy
 is saved (step 2 above), then start the daemon and run `up` exactly as
-in §7 and present the login URL to the user (step 3 above).
+in §7, and post the full login URL in chat the moment it appears;
+never wait for `up` to finish (step 3 above).
 Afterwards verify
 `tailscale status --json` shows `BackendState: Running`, `Online: true`,
 `Health: []`, and `tag:muse` in `Self.Tags`. Compare the first label
@@ -362,10 +365,22 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
       --statedir=/home/hatch/.local/state/tailscale \
       --socks5-server=localhost:1055 --outbound-http-proxy-listen=localhost:1056 \
       >/home/hatch/.local/state/tailscale/tailscaled.log 2>&1 &
-  /home/hatch/bin/tailscale up --ssh \
+  setsid /home/hatch/bin/tailscale up --ssh \
     --hostname="$(cat /home/hatch/.config/vm-tailscale/hostname)" \
-    --advertise-tags=tag:muse
+    --advertise-tags=tag:muse \
+    >/home/hatch/.local/state/tailscale/up.log 2>&1 &
   ```
+- **Show the login link to the user at once.** `up` keeps running
+  until the user approves the login, so it is started in the
+  background and must never be waited on. Within a few seconds, read
+  the link with
+  `/home/hatch/bin/tailscale status --json | grep -oE '"AuthURL": *"[^"]+"'`
+  (or from `/home/hatch/.local/state/tailscale/up.log`) and post the
+  full link in chat immediately. The user cannot approve a link they
+  have not seen, and the login never completes on its own. When the
+  user says it is approved, check `BackendState: Running`. If `up.log`
+  shows an error instead of a link (for example, the tag is not
+  defined), stop and report it.
 - The node joins as `tag:muse`, not as the user: the user approves
   the login, and from then on the node's identity is the tag and the
   policy below decides what it can do. `up` fails if the policy does
@@ -508,10 +523,9 @@ What the doctor cannot fix, in the order it will matter:
    then `/home/hatch/bin/nix-env -iA nixpkgs.tailscale`.
 3. Hook `nix-boot-trigger` missing (hook definitions are
    runtime-saved state): recreate it from §6 + `files/hooks/`.
-4. Node shows NeedsLogin: run the §7 command block and
-   approve the login URL. If the node itself was deleted from
-   the tailnet, redo `tailscale up --ssh --hostname=<hostname>
-   --advertise-tags=tag:muse` and approve the login URL in a browser.
+4. Node shows NeedsLogin, or the node itself was deleted from
+   the tailnet: run the §7 command block, post the login URL in
+   chat at once as §7 says, and the user approves it in a browser.
 5. The ACL policy lives in the user's Tailscale
    account (server-side) and survives; the doctor's tailscale
    layer confirms Health is `[]` and that the node carries

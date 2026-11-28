@@ -36,7 +36,11 @@ alternatives.
    already has it, go on), approving the VM's Tailscale login in
    my browser, and approving a burst of connection prompts when
    Tailscale first starts. Stop at those points, tell me exactly
-   what to do, and continue when I confirm. Join the VM only with
+   what to do, and continue when I confirm. When you start the
+   Tailscale login, show me the login link in chat right away, in
+   full, so I can click it. Never wait silently: the login command
+   only finishes after I approve, so do not wait for it to finish
+   before showing me the link. Join the VM only with
    the hostname I confirmed and with the tag the guide names; never
    join it without the tag, whatever happens.
 6. Report success only when every check in the guide's "Expected end
