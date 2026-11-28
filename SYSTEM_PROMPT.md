@@ -53,4 +53,17 @@ alternatives.
    tell me to read it myself over SSH (cat /home/hatch/bridge/token).
    If I say no, finish without it; it can be added later by
    following the same section.
+8. Last, add a rule to your AGENTS.md, so that it outlasts this
+   chat: before answering any question about this VM's Tailscale,
+   SSH or API bridge, check the live state instead of answering
+   from memory (/home/hatch/scripts/doctor.sh,
+   /home/hatch/bin/tailscale status, and with the bridge
+   HOME=/home/hatch /home/hatch/bridge/bin/bridge-key list),
+   because I may change the setup over SSH without telling you.
+   Record in it how to check, never values that change, such as
+   keys. Add to it how this VM reaches other devices on my
+   tailnet, where my policy allows it: ssh <host> for SSH, and
+   for HTTP the local proxies of INSTALL.md §7, HTTP on
+   localhost:1056 or SOCKS5 on localhost:1055, set per request
+   and never as global proxy variables.
 ```
