@@ -52,9 +52,8 @@ user as above first.
 copies the files in the table below to their targets with
 the right modes, creates the directories, the symlink farm
 (`nix`, `nix-env`, `tailscale`, and the other tool names in
-`/home/hatch/bin`, all pointing at `nixwrap`), the
-tailscale autostart flag, and the VM's SSH key
-`/home/hatch/.ssh/id_tailnet` (created once, if missing; §7), and it records a manifest of what
+`/home/hatch/bin`, all pointing at `nixwrap`), and the
+tailscale autostart flag, and it records a manifest of what
 it installed (`/home/hatch/.config/vm-setup/manifest`). It
 is idempotent. The installed copy at
 `/home/hatch/scripts/install-files.sh --check` later reports
@@ -419,13 +418,11 @@ rewrites its own log to the newest 2000 lines whenever it passes 5 MB.
   reboot either). The settings apply only to hosts that
   `tailscale ip` knows, by short name or `100.x` address, and send
   the connection through `tailscale nc`; a full `.ts.net` name goes
-  to the platform's DNS and does not match. Other Muse VMs answer
-  with Tailscale SSH and need no key. A host that runs its own SSH
-  server needs the VM's key: Phase B creates
-  `/home/hatch/.ssh/id_tailnet` once, and the user adds
-  `/home/hatch/.ssh/id_tailnet.pub` to that host's
-  `authorized_keys`. As with the proxies, the policy decides what the
-  VM may reach.
+  to the platform's DNS and does not match. Every host the VM SSHes
+  to runs Tailscale SSH (`tailscale set --ssh`), so no SSH keys are
+  needed; the policy's `ssh` rules decide who may log in, and as
+  which user. As with the proxies, the policy decides what the VM may
+  reach.
 - The hostname is the one the user confirmed in §0, read from
   `/home/hatch/.config/vm-tailscale/hostname`. Several VMs on one
   tailnet each take their own hostname and all carry the same tag,

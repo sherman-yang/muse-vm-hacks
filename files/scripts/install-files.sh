@@ -134,22 +134,6 @@ link() {
   fi
 }
 
-# The VM's own SSH key for tailnet hosts that run their own SSH
-# server (INSTALL.md section 7). Created once; never in the manifest.
-keypair() {
-  k=$1
-  if [ -f "$k" ] && [ -f "$k.pub" ]; then say "ok       $k"
-  elif [ "$CHECK" = 1 ]; then say "MISSING  $k"; FAIL=1
-  else
-    c=$(cat /home/hatch/.config/vm-tailscale/hostname 2>/dev/null || echo muse-vm)
-    if ssh-keygen -q -t ed25519 -N '' -C "$c" -f "$k" </dev/null >/dev/null 2>&1; then
-      say "created  $k"
-    else
-      say "ERROR    cannot create $k"; FAIL=1
-    fi
-  fi
-}
-
 flag() {
   f=$1
   if [ -f "$f" ]; then say "ok       $f"
@@ -176,7 +160,6 @@ place "$FILES/nix/setup-nix.sh" /home/hatch/workspace/nix/setup-nix.sh 755
 place "$FILES/nix/ignored-acls.txt" /home/hatch/workspace/nix/ignored-acls.txt 644
 place "$FILES/bin/xattr-retry.c" /home/hatch/workspace/nix/xattr-retry.c 644
 place "$FILES/ssh/tailnet.conf" /home/hatch/.ssh/tailnet.conf 644
-keypair /home/hatch/.ssh/id_tailnet
 flag /home/hatch/.config/vm-tailscale/autostart
 
 if [ "$BRIDGE" = 1 ]; then

@@ -223,10 +223,10 @@ VM reaches another through `tailscaled`, not directly
 - **The bridge:** on the VM, add `--proxy socks5h://localhost:1055`
   to the `curl` commands of step 6, with the other VM's hostname and
   key.
-- **SSH:** `ssh root@muse-vm-2` works as it is. A host that runs its
-  own SSH server, rather than Tailscale SSH, accepts the VM once you
-  add the VM's public key, `/home/hatch/.ssh/id_tailnet.pub`, to that
-  host's `authorized_keys`.
+- **SSH:** `ssh root@muse-vm-2` works as it is, with no keys. Any
+  other host you SSH to from a VM also runs Tailscale SSH: run
+  `sudo tailscale set --ssh` on it once, and make sure the policy's
+  `ssh` rules include its tag.
 
 ## Fewer connection prompts (optional)
 

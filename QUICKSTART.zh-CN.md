@@ -212,10 +212,9 @@ ssh root@muse-vm HOME=/home/hatch /home/hatch/bridge/bin/bridge-key revoke defau
 - **bridge：** 在 VM 上，给第 6 步的 `curl` 命令加上
   `--proxy socks5h://localhost:1055`，并换成另一台 VM 的主机名和
   密钥。
-- **SSH：** `ssh root@muse-vm-2` 直接就能用。对于自己运行 SSH 服务
-  器、而不用 Tailscale SSH 的主机，把这台 VM 的公钥
-  `/home/hatch/.ssh/id_tailnet.pub` 加到那台主机的
-  `authorized_keys` 里，它就会接受这台 VM。
+- **SSH：** `ssh root@muse-vm-2` 直接就能用，不需要密钥。VM 要 SSH
+  到的其他主机也用 Tailscale SSH：在那台主机上运行一次
+  `sudo tailscale set --ssh`，并确认策略的 `ssh` 规则包含它的标签。
 
 ## 减少连接提示（可选）
 
